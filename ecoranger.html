@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EcoRanger: Wild Rescue — Misi SDG 15 (Hidupan di Darat)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  :root{ --ink:#16352a; }
+  *{ -webkit-tap-highlight-color:transparent; }
+  body{ font-family:'Plus Jakarta Sans',sans-serif; color:var(--ink); user-select:none;
+        background:radial-gradient(1200px 600px at 50% -10%, #bdf3da 0%, #d6f5e6 35%, #eafaf1 70%, #effff7 100%);
+        background-attachment:fixed; }
+  .display{ font-family:'Baloo 2',cursive; }
+  .screen{ display:none; }
+  .screen.active{ display:flex; }
+  .card{ background:rgba(255,255,255,.82); backdrop-filter:blur(12px); border:1px solid rgba(16,185,129,.18);
+         box-shadow:0 18px 40px -16px rgba(6,78,59,.35), 0 2px 6px rgba(6,78,59,.06); }
+  .btn-press{ transition:transform .08s ease, box-shadow .15s ease; }
+  .btn-press:active{ transform:translateY(2px) scale(.99); }
+  #gameCanvas{ display:block; width:100%; height:100%; }
+  .imgwrap{ position:relative; width:100%; height:100%; overflow:hidden; background:#0c2a1c; }
+  .imgwrap .imgfallback{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:5rem; }
+  .imgwrap img{ position:relative; z-index:1; width:100%; height:100%; object-fit:cover; display:block; }
+  ::-webkit-scrollbar{ width:8px; } ::-webkit-scrollbar-thumb{ background:#a7e8cf; border-radius:8px; }
+  @keyframes floaty{ 0%,100%{ transform:translateY(0) } 50%{ transform:translateY(-9px) } }
+  .floaty{ animation:floaty 3.4s ease-in-out infinite; }
+  @keyframes pop{ 0%{ transform:scale(.6); opacity:0 } 60%{ transform:scale(1.05) } 100%{ transform:scale(1); opacity:1 } }
+  .pop{ animation:pop .4s cubic-bezier(.2,1.3,.5,1) both; }
+  @keyframes slideDown{ from{ transform:translateY(-24px); opacity:0 } to{ transform:translateY(0); opacity:1 } }
+  .toast{ animation:slideDown .3s ease both; }
+  .ring-track{ stroke:#e6f6ee; } .ring-fill{ stroke:#10b981; stroke-linecap:round; transition:stroke-dashoffset .6s ease; }
+  .sheen{ background:linear-gradient(110deg,#10b981,#22c55e 45%,#84cc16); }
+</style>
+</head>
+<body class="min-h-screen overflow-x-hidden">
+
+<!-- ============ TOAST LAYER ============ -->
+<div id="toastLayer" class="fixed top-3 left-1/2 -translate-x-1/2 z-[60] flex flex-col items-center gap-2 pointer-events-none w-[92%] max-w-sm"></div>
+
+<!-- ============ SKRIN: MENU UTAMA ============ -->
+<div id="screen-start" class="screen active fixed inset-0 z-40 flex-col items-center justify-center p-4">
+  <div class="absolute inset-0 -z-10 opacity-60 pointer-events-none" style="background:radial-gradient(600px 300px at 80% 10%,#fde68a55,transparent),radial-gradient(500px 260px at 10% 80%,#7dd3fc55,transparent)"></div>
+  <div class="relative text-center max-w-md w-full card p-8 rounded-[2rem] pop">
+    <div class="text-7xl mb-1 floaty">🌳🐯</div>
+    <h1 class="display text-5xl font-extrabold tracking-tight bg-clip-text text-transparent sheen leading-none">EcoRanger</h1>
+    <p class="display text-emerald-600 font-bold tracking-[.3em] text-sm mt-1">WILD RESCUE</p>
+    <p class="text-slate-600 text-sm mt-4 mb-6 leading-relaxed">Jadi Ranger Hutan! Selamatkan haiwan & tumbuhan terancam, padam kebakaran, tahan pemburu haram — lindungi <b class="text-emerald-700">Hidupan di Darat (SDG 15)</b>.</p>
+    <div class="flex flex-col gap-3">
+      <button onclick="goLevels()" class="btn-press w-full py-4 sheen text-white display font-bold rounded-2xl shadow-lg text-lg tracking-wide">▶ MULA MAIN</button>
+      <div class="grid grid-cols-3 gap-2">
+        <button onclick="openStore()" class="btn-press py-3 bg-white border border-amber-200 text-amber-600 font-bold rounded-2xl text-xs"><i class="fa-solid fa-store block text-lg mb-0.5"></i>Kedai</button>
+        <button onclick="openAch()" class="btn-press py-3 bg-white border border-sky-200 text-sky-600 font-bold rounded-2xl text-xs"><i class="fa-solid fa-medal block text-lg mb-0.5"></i>Pencapaian</button>
+        <button onclick="openHelp()" class="btn-press py-3 bg-white border border-slate-200 text-slate-600 font-bold rounded-2xl text-xs"><i class="fa-solid fa-circle-question block text-lg mb-0.5"></i>Cara</button>
+      </div>
+    </div>
+    <div class="mt-5 flex items-center justify-center gap-4 text-sm">
+      <span class="flex items-center gap-1.5 font-bold text-amber-500"><i class="fa-solid fa-coins"></i> <span id="startCoins">0</span></span>
+      <span id="startRank" class="flex items-center gap-1.5 font-bold text-emerald-600">🌱 Perekrut</span>
+      <button onclick="toggleMute()" id="muteBtn" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-volume-high"></i></button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SKRIN: PILIH LEVEL ============ -->
+<div id="screen-levels" class="screen fixed inset-0 z-40 flex-col items-center justify-start p-4 md:p-8 overflow-y-auto">
+  <div class="w-full max-w-3xl">
+    <div class="flex items-center justify-between mb-4">
+      <button onclick="showScreen('screen-start')" class="btn-press text-slate-500 hover:text-slate-800 font-bold"><i class="fa-solid fa-arrow-left mr-1"></i> Menu</button>
+      <h2 class="display text-2xl font-extrabold text-emerald-700">🗺️ Pilih Misi</h2>
+      <span class="font-bold text-amber-500"><i class="fa-solid fa-coins"></i> <span id="levelCoins">0</span></span>
+    </div>
+    <div id="rankBar" class="card rounded-2xl p-3 mb-4 flex items-center gap-3"></div>
+    <div id="levelGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+  </div>
+</div>
+
+<!-- ============ SKRIN: KEDAI ============ -->
+<div id="screen-store" class="screen fixed inset-0 z-40 flex-col items-center justify-start p-4 md:p-8 overflow-y-auto">
+  <div class="w-full max-w-3xl">
+    <div class="flex items-center justify-between mb-4">
+      <button onclick="showScreen('screen-start')" class="btn-press text-slate-500 hover:text-slate-800 font-bold"><i class="fa-solid fa-arrow-left mr-1"></i> Menu</button>
+      <h2 class="display text-2xl font-extrabold text-amber-600">🛍️ Kedai Ranger</h2>
+      <span class="font-bold text-amber-500"><i class="fa-solid fa-coins"></i> <span id="storeCoins">0</span></span>
+    </div>
+    <p class="text-slate-600 text-sm mb-4">Kumpul syiling dengan menjawab kuiz & menyelamatkan alam. Tukar penampilan Ranger anda!</p>
+    <div id="storeGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-4"></div>
+  </div>
+</div>
+
+<!-- ============ SKRIN: PENCAPAIAN ============ -->
+<div id="screen-ach" class="screen fixed inset-0 z-40 flex-col items-center justify-start p-4 md:p-8 overflow-y-auto">
+  <div class="w-full max-w-2xl">
+    <div class="flex items-center justify-between mb-4">
+      <button onclick="showScreen('screen-start')" class="btn-press text-slate-500 hover:text-slate-800 font-bold"><i class="fa-solid fa-arrow-left mr-1"></i> Menu</button>
+      <h2 class="display text-2xl font-extrabold text-sky-600">🏅 Pencapaian</h2>
+      <span></span>
+    </div>
+    <div id="achGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+  </div>
+</div>
+
+<!-- ============ SKRIN: PERMAINAN ============ -->
+<div id="screen-game" class="screen flex-col items-center p-2 md:p-4 w-full">
+  <div class="w-full max-w-5xl">
+    <!-- App bar -->
+    <div class="card rounded-2xl px-3 py-2 mb-2 flex items-center justify-between gap-2">
+      <button onclick="quitToLevels()" class="btn-press w-9 h-9 rounded-xl bg-rose-50 text-rose-500 hover:bg-rose-100 flex items-center justify-center"><i class="fa-solid fa-arrow-left"></i></button>
+      <div class="flex-1 min-w-0 text-center">
+        <p id="hudZone" class="display font-extrabold text-emerald-700 leading-none truncate">LOKASI</p>
+        <p id="hudObjective" class="text-[11px] text-amber-600 font-bold truncate">Objektif</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="hidden sm:flex items-center gap-1.5 text-sm font-bold text-emerald-600" id="hudRank">🌱</span>
+        <span class="flex items-center gap-1 text-sm font-bold text-amber-500"><i class="fa-solid fa-coins"></i> <span id="hudCoins">0</span></span>
+        <button onclick="toggleMute()" id="muteBtn2" class="btn-press w-9 h-9 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-volume-high"></i></button>
+      </div>
+    </div>
+
+    <!-- Map -->
+    <div class="relative w-full overflow-hidden rounded-[1.6rem] shadow-2xl ring-4 ring-white/70" style="aspect-ratio:900/560;">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Objektif chip (kiri atas) -->
+      <div class="absolute top-3 left-3 bg-white/90 backdrop-blur rounded-2xl px-3 py-2 shadow-lg flex items-center gap-2 max-w-[60%]">
+        <div id="targetThumb" class="w-9 h-9 rounded-xl bg-emerald-100 overflow-hidden flex items-center justify-center text-lg shrink-0">🎯</div>
+        <div class="leading-tight min-w-0">
+          <p id="targetName" class="text-[12px] font-extrabold text-slate-800 truncate">—</p>
+          <p id="targetDir" class="text-[11px] text-amber-600 font-bold truncate">—</p>
+        </div>
+      </div>
+
+      <!-- Minimap (kanan atas) -->
+      <div class="absolute top-3 right-3 bg-white/85 backdrop-blur rounded-xl p-1 shadow-lg">
+        <canvas id="miniMap" width="150" height="108" class="rounded-lg block" style="width:120px;height:86px;"></canvas>
+      </div>
+
+      <!-- Cop (kiri bawah) -->
+      <div id="stampRow" class="absolute bottom-3 left-3 flex gap-1.5"></div>
+
+      <!-- Alert (bawah tengah) -->
+      <div id="clueAlert" class="absolute bottom-3 left-1/2 -translate-x-1/2 w-[88%] max-w-md bg-white/92 backdrop-blur rounded-2xl px-4 py-2.5 shadow-xl flex items-center justify-between gap-3 transition-all opacity-0 translate-y-6 pointer-events-none">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="flex h-2.5 w-2.5 relative shrink-0"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span></span>
+          <p id="clueAlertText" class="text-[12px] text-slate-700 font-semibold truncate"></p>
+        </div>
+        <button id="btnAction" class="hidden btn-press px-3 py-1.5 bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold rounded-xl whitespace-nowrap pointer-events-auto"><i class="fa-solid fa-triangle-exclamation"></i> Siasat</button>
+      </div>
+    </div>
+
+    <!-- Kawalan -->
+    <div class="mt-2 flex items-center justify-between">
+      <p class="hidden md:block text-xs text-slate-500">Gerak: <b>WASD</b> / Anak Panah, atau pad kanan →</p>
+      <div class="flex items-center gap-1.5 card rounded-2xl p-1.5 mx-auto md:mx-0">
+        <button id="ctrl-left" class="btn-press w-12 h-12 bg-emerald-50 hover:bg-emerald-500 hover:text-white text-emerald-600 rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-arrow-left"></i></button>
+        <div class="flex flex-col gap-1.5">
+          <button id="ctrl-up" class="btn-press w-12 h-12 bg-emerald-50 hover:bg-emerald-500 hover:text-white text-emerald-600 rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-arrow-up"></i></button>
+          <button id="ctrl-down" class="btn-press w-12 h-12 bg-emerald-50 hover:bg-emerald-500 hover:text-white text-emerald-600 rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-arrow-down"></i></button>
+        </div>
+        <button id="ctrl-right" class="btn-press w-12 h-12 bg-emerald-50 hover:bg-emerald-500 hover:text-white text-emerald-600 rounded-xl flex items-center justify-center text-lg"><i class="fa-solid fa-arrow-right"></i></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: SPESIES ============ -->
+<div id="speciesModal" class="fixed inset-0 bg-emerald-950/40 backdrop-blur-sm hidden items-center justify-center p-3 z-50">
+  <div class="relative bg-white rounded-[1.8rem] shadow-2xl w-full max-w-xl max-h-[92vh] overflow-hidden flex flex-col pop">
+    <button onclick="closeSpecies()" class="absolute top-3 right-3 z-20 w-9 h-9 rounded-full bg-white/90 shadow text-slate-600 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+    <div id="spHeader" class="relative">
+      <div class="h-44 overflow-hidden"><div class="imgwrap"><span id="spFallback" class="imgfallback">🐾</span><img id="spImg" src="" alt=""></div></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent"></div>
+      <div class="absolute bottom-3 left-4 right-4">
+        <span id="spStatus" class="text-[10px] font-bold px-2 py-0.5 bg-rose-500 text-white rounded-full uppercase tracking-wide">—</span>
+        <h2 id="spName" class="display text-2xl font-extrabold text-white leading-tight mt-1">—</h2>
+        <p id="spSci" class="text-[11px] italic text-white/80">—</p>
+      </div>
+    </div>
+    <!-- BELAJAR -->
+    <div id="studyView" class="overflow-y-auto p-4 flex-1">
+      <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 mb-3 flex items-center gap-2">
+        <i class="fa-solid fa-book-open text-emerald-500"></i>
+        <p class="text-[12px] font-bold text-emerald-700">Kaji ciri-ciri dahulu — maklumat ini disembunyikan semasa kuiz!</p>
+      </div>
+      <div id="spInfo" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm"></div>
+      <button onclick="startQuiz()" class="btn-press w-full mt-4 py-3.5 bg-gradient-to-r from-amber-400 to-amber-500 text-white display font-bold rounded-2xl shadow-md text-base">SAYA DAH FAHAM — MULA KUIZ ▶</button>
+    </div>
+    <!-- KUIZ -->
+    <div id="quizView" class="hidden overflow-y-auto p-4 flex-1">
+      <div class="flex justify-between items-center mb-3 pr-9">
+        <span id="qKind" class="text-xs font-bold text-amber-600 uppercase tracking-wide"><i class="fa-solid fa-brain"></i> Kuiz</span>
+        <div class="flex items-center gap-2">
+          <span id="comboPill" class="hidden text-[11px] font-extrabold text-orange-500 bg-orange-100 px-2 py-0.5 rounded-full">🔥 Combo x2</span>
+          <div class="bg-slate-100 px-3 py-1 rounded-full text-xs font-bold text-slate-500">Soalan <span id="qNum" class="text-emerald-600">1</span>/3</div>
+        </div>
+      </div>
+      <div class="flex gap-1 mb-3" id="qDots"></div>
+      <div class="bg-slate-50 border border-slate-200 p-4 rounded-2xl mb-3 min-h-[60px] flex items-center"><p id="qText" class="text-base text-slate-800 font-bold leading-snug">—</p></div>
+      <div id="qOptions" class="grid gap-2"></div>
+      <div id="quizResult" class="mt-4 p-4 rounded-2xl hidden text-center text-sm font-semibold leading-relaxed"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: BABAK ============ -->
+<div id="sceneModal" class="fixed inset-0 bg-rose-950/40 backdrop-blur-sm hidden items-center justify-center p-3 z-50">
+  <div class="bg-white rounded-[1.8rem] shadow-2xl w-full max-w-lg max-h-[92vh] overflow-hidden flex flex-col pop">
+    <div id="scBanner" class="p-5 text-center text-white" style="background:linear-gradient(135deg,#f97316,#ef4444)">
+      <div id="scIcon" class="text-5xl mb-1">🔥</div>
+      <h2 id="scTitle" class="display text-2xl font-extrabold">—</h2>
+    </div>
+    <div class="p-5 overflow-y-auto">
+      <p id="scSituation" class="text-sm text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-2xl border border-slate-200 mb-3"></p>
+      <div id="scNumberBox" class="bg-amber-50 border border-amber-300 rounded-2xl p-3 mb-3 text-center hidden">
+        <p class="text-[11px] text-amber-600 font-bold uppercase tracking-wide mb-0.5"><i class="fa-solid fa-phone"></i> Talian Kecemasan</p>
+        <p id="scNumber" class="text-xl font-extrabold text-slate-800 tracking-wide">—</p>
+      </div>
+      <p id="scQuestion" class="text-sm text-slate-800 font-bold mb-2">Apakah tindakan terbaik?</p>
+      <div id="scOptions" class="grid gap-2"></div>
+      <div id="scFeedback" class="mt-3 p-3 rounded-2xl hidden text-center text-sm font-semibold"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL: KEMENANGAN ============ -->
+<div id="winModal" class="fixed inset-0 bg-emerald-950/50 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+  <div class="bg-white rounded-[1.8rem] shadow-2xl w-full max-w-sm p-7 text-center pop">
+    <div id="winEmoji" class="text-7xl mb-1 floaty">🏆</div>
+    <h2 id="winTitle" class="display text-3xl font-extrabold bg-clip-text text-transparent sheen">Misi Selesai!</h2>
+    <div id="winStars" class="text-3xl my-2">⭐⭐⭐</div>
+    <p id="winText" class="text-slate-600 text-sm mb-4 leading-relaxed"></p>
+    <div class="grid grid-cols-3 gap-2 mb-5 text-center">
+      <div class="bg-emerald-50 rounded-2xl py-2"><p class="text-[10px] text-slate-500 uppercase font-bold">Cop</p><p id="winStamps" class="text-emerald-600 font-extrabold text-lg">0</p></div>
+      <div class="bg-amber-50 rounded-2xl py-2"><p class="text-[10px] text-slate-500 uppercase font-bold">Syiling</p><p id="winCoins" class="text-amber-500 font-extrabold text-lg">0</p></div>
+      <div class="bg-sky-50 rounded-2xl py-2"><p class="text-[10px] text-slate-500 uppercase font-bold">XP</p><p id="winXp" class="text-sky-500 font-extrabold text-lg">0</p></div>
+    </div>
+    <div id="winButtons" class="flex flex-col gap-2"></div>
+  </div>
+</div>
+
+<!-- ============ MODAL: CARA MAIN ============ -->
+<div id="helpModal" class="fixed inset-0 bg-emerald-950/40 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+  <div class="bg-white rounded-[1.8rem] shadow-2xl w-full max-w-md p-6 pop">
+    <div class="flex justify-between items-center mb-3"><h2 class="display text-2xl font-extrabold text-emerald-700">📖 Cara Main</h2><button onclick="closeHelp()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button></div>
+    <ul class="text-sm text-slate-700 space-y-3 leading-relaxed">
+      <li>🕹️ <b>Gerak</b> dengan <b>WASD</b> / anak panah / pad sentuh.</li>
+      <li>🧭 Ikut <b>petunjuk arah</b> & <b>peta mini</b> (kanan atas) cari haiwan/tumbuhan. Haiwan air ada di tasik, haiwan darat di kawasan habitatnya!</li>
+      <li>📚 Bila jumpa, <b>kaji ciri-cirinya</b> — kemudian kuiz <b>menyembunyikan</b> maklumat itu.</li>
+      <li>🧠 Jawab kuiz (aneka jenis: pilihan, Betul/Salah, kenal gambar). Betul <b>2/3</b> untuk dapat <b>cop</b>. Jawab berturut-turut = <b>combo</b> & bonus!</li>
+      <li>🚨 Selamatkan krisis: panggil <b>bomba/polis</b> dengan tindakan & nombor betul — tonton mereka menyelamat!</li>
+      <li>🏅 Naik <b>pangkat</b>, kumpul <b>pencapaian</b> & <b>bintang</b>. Masuk <b>portal</b> ke misi seterusnya.</li>
+    </ul>
+    <button onclick="closeHelp()" class="btn-press w-full mt-5 py-3 sheen text-white display font-bold rounded-2xl">Faham!</button>
+  </div>
+</div>
+
+<script>
+/* ===================================================================
+   EcoRanger: Wild Rescue — enjin + data (Bahasa Melayu)
+   =================================================================== */
+
+/* ---------- DATA SPESIES ----------
+   habitat: "darat" | "air"   sound: roar|trumpet|call|hiss|growl|splash|none
+   bank soalan: MCQ {q,a[],c}  atau  Betul/Salah {q,tf:true|false}
+   ------------------------------------------------------------------ */
+const STAGES = {
+"1-1":{region:"MALAYSIA 🇲🇾",flag:"🇲🇾",type:"animal",title:"Level 1-1 · Haiwan Terancam Malaysia",species:[
+  {name:"Harimau Malaya",sci:"Panthera tigris jacksoni",common:"Malayan Tiger",emoji:"🐅",status:"Kritikal Terancam",habitat:"darat",sound:"roar",
+   image:"https://commons.wikimedia.org/wiki/Special:FilePath/Malayan_tiger.jpg?width=800",
+   info:{"Taburan":"Hanya Semenanjung Malaysia","Populasi liar":"< 150 ekor","Habitat":"Hutan hujan tropika","Pemakanan":"Karnivor — rusa & babi hutan","Fakta":"Lambang pada Jata Negara Malaysia"},
+   bank:[{q:"Apakah makanan utama Harimau Malaya?",a:["Buah hutan","Daging (rusa & babi)","Rumput","Ikan"],c:1},
+     {q:"Di mana Harimau Malaya hidup secara semula jadi?",a:["Seluruh Asia","Hanya Semenanjung Malaysia","Afrika","Australia"],c:1},
+     {q:"Anggaran populasi liarnya kini?",a:["10,000+","5,000","< 150 ekor","Pupus"],c:2},
+     {q:"Harimau Malaya ialah lambang pada Jata Negara Malaysia.",tf:true},
+     {q:"Harimau Malaya makan rumput dan daun.",tf:false}]},
+  {name:"Orang Utan",sci:"Pongo pygmaeus",common:"Bornean Orangutan",emoji:"🦧",status:"Terancam",habitat:"darat",sound:"call",
+   image:"https://commons.wikimedia.org/wiki/Special:FilePath/Orang_Utan,_Semenggok_Forest_Reserve,_Sarawak,_Borneo,_Malaysia.JPG?width=800",
+   info:{"Taburan":"Borneo (Sabah & Sarawak)","Ancaman":"Pembalakan & kehilangan habitat","Habitat":"Hutan paya & hutan hujan","Pemakanan":"Omnivor — buah, pucuk, serangga","Fakta":"'Orang Utan' = 'orang hutan'"},
+   bank:[{q:"Di negeri mana Orang Utan ditemui di Malaysia?",a:["Sabah & Sarawak","Johor","Perlis","Melaka"],c:0},
+     {q:"Maksud nama 'Orang Utan'?",a:["Orang gunung","Orang hutan","Orang kuat","Orang tua"],c:1},
+     {q:"Ancaman terbesar kepada Orang Utan?",a:["Cuaca sejuk","Pembalakan & kehilangan habitat","Harimau","Banjir"],c:1},
+     {q:"Orang Utan ialah primat (mamalia), bukan monyet ekor panjang biasa.",tf:true},
+     {q:"Orang Utan hanya makan daging.",tf:false}]},
+  {name:"Penyu Belimbing",sci:"Dermochelys coriacea",common:"Leatherback Turtle",emoji:"🐢",status:"Kritikal Terancam",habitat:"air",sound:"splash",
+   image:"https://commons.wikimedia.org/wiki/Special:FilePath/Leatherback_sea_turtle_Tinglar,_USVI_(5839996547).jpg?width=800",
+   info:{"Taburan":"Pernah mendarat di Rantau Abang, Terengganu","Status Malaysia":"Hampir pupus tempatan","Habitat":"Lautan terbuka","Pemakanan":"Ubur-ubur","Fakta":"Penyu terbesar di dunia — cengkerang lembut seperti kulit"},
+   bank:[{q:"Makanan kegemaran Penyu Belimbing?",a:["Ubur-ubur","Ketam","Rumpai","Anak jerung"],c:0},
+     {q:"Keunikan cengkerangnya?",a:["Keras seperti besi","Lembut seperti kulit","Berduri","Bercahaya"],c:1},
+     {q:"Penyu Belimbing ialah penyu terbesar di dunia.",tf:true},
+     {q:"Pantai terkenal pendaratannya di Malaysia?",a:["Rantau Abang, Terengganu","Langkawi","Port Dickson","Teluk Batik"],c:0},
+     {q:"Sampah plastik dalam laut tidak membahayakan penyu ini.",tf:false}]}
+ ],scenes:[
+  {type:"api",title:"Kebakaran Hutan!",emoji:"🔥",number:"999 (Bomba)",situation:"Api besar marak merebak di hutan! Pokok-pokok terbakar dan haiwan lari menyelamatkan diri.",question:"Apa tindakan paling betul?",options:[
+    {t:"Buat tak tahu — bukan urusan saya",correct:false,fb:"Salah. Api akan musnahkan seluruh habitat. Kita semua bertanggungjawab."},
+    {t:"Hubungi Bomba 999 segera",correct:true,fb:"Betul! Talian 999 panggil Bomba. Jangan padam api besar sendiri."},
+    {t:"Padam guna botol air sendiri",correct:false,fb:"Bahaya! Api hutan terlalu besar. Panggil Bomba (999)."}]}
+ ]},
+
+"1-2":{region:"MALAYSIA 🇲🇾",flag:"🇲🇾",type:"plant",title:"Level 1-2 · Tumbuhan Terancam Malaysia",species:[
+  {name:"Rafflesia",sci:"Rafflesia spp.",common:"Corpse Flower",emoji:"🌺",status:"Terancam",habitat:"darat",sound:"none",
+   image:"https://commons.wikimedia.org/wiki/Special:FilePath/Rafflesia_arnoldii.jpg?width=800",
+   info:{"Taburan":"Sabah, Sarawak, Pahang","Ciri":"Bunga tunggal terbesar di dunia","Habitat":"Hutan hujan","Pemakanan":"Parasit pokok Tetrastigma","Fakta":"Bau busuk seperti bangkai menarik lalat"},
+   bank:[{q:"Keistimewaan Rafflesia?",a:["Bunga tunggal terbesar dunia","Bunga terkecil","Paling wangi","Makan daging"],c:0},
+     {q:"Mengapa Rafflesia berbau busuk?",a:["Menarik lalat pendebunga","Menghalau musuh","Kerana rosak","Menarik lebah"],c:0},
+     {q:"Rafflesia hidup sebagai parasit pada pokok lain.",tf:true},
+     {q:"Ancaman utama Rafflesia?",a:["Pemusnahan hutan","Hujan lebat","Tanah subur","Matahari"],c:0},
+     {q:"Rafflesia mempunyai daun dan batang yang besar.",tf:false}]},
+  {name:"Periuk Kera",sci:"Nepenthes spp.",common:"Pitcher Plant",emoji:"🪷",status:"Terancam",habitat:"darat",sound:"none",
+   image:"https://commons.wikimedia.org/wiki/Special:FilePath/Nepenthes_rajah.jpg?width=800",
+   info:{"Taburan":"Tanah tinggi Borneo & Semenanjung","Ciri":"Tumbuhan karnivor berbentuk periuk","Habitat":"Tanah berasid miskin nutrien","Pemakanan":"Serangga terperangkap","Fakta":"Cecair dalam periuk mencerna serangga"},
+   bank:[{q:"Bagaimana Periuk Kera dapat nutrien tambahan?",a:["Memerangkap serangga","Dari hujan","Mencuri pokok lain","Dari batu"],c:0},
+     {q:"Periuk Kera ialah tumbuhan karnivor (pemakan serangga).",tf:true},
+     {q:"Mengapa perlu perangkap serangga?",a:["Tanahnya miskin nutrien","Untuk pertahanan","Untuk berbunga","Tiada sebab"],c:0},
+     {q:"Bentuk istimewanya?",a:["Seperti periuk/jag","Seperti bola","Seperti bintang","Rata"],c:0},
+     {q:"Periuk Kera tumbuh di dasar laut.",tf:false}]},
+  {name:"Pokok Cengal",sci:"Neobalanocarpus heimii",common:"Chengal",emoji:"🌳",status:"Terancam",habitat:"darat",sound:"none",
+   image:"https://images.unsplash.com/photo-1448375240586-882707db888b?w=800&q=80",
+   info:{"Taburan":"Hutan Semenanjung Malaysia","Ciri":"Kayu keras paling bernilai","Habitat":"Hutan hujan dataran rendah","Kegunaan":"Pembinaan, bot, jambatan","Fakta":"Boleh hidup beratus tahun"},
+   bank:[{q:"Cengal terkenal kerana?",a:["Kayu keras & bernilai","Buah manis","Bunga wangi","Daun ubat"],c:0},
+     {q:"Ancaman utama Pokok Cengal?",a:["Pembalakan berlebihan","Banjir","Sejuk","Serangga"],c:0},
+     {q:"Cengal boleh hidup beratus tahun.",tf:true},
+     {q:"Kayu Cengal digunakan untuk?",a:["Pembinaan & bot","Kertas","Bahan api","Makanan"],c:0},
+     {q:"Cengal tumbuh di puncak gunung salji.",tf:false}]}
+ ],scenes:[
+  {type:"pembalakan",title:"Pembalakan Haram!",emoji:"🪓",number:"1-800-88-5151 (PERHILITAN)",situation:"Pembalak haram menebang pokok besar tanpa lesen di hutan simpan. Lori balak menunggu.",question:"Tindakan paling betul & selamat?",options:[
+    {t:"Lawan mereka seorang diri",correct:false,fb:"Bahaya! Jangan berdepan penjenayah sendiri."},
+    {t:"Laporkan kepada PERHILITAN/polis",correct:true,fb:"Betul! Laporkan supaya pihak berkuasa ambil tindakan undang-undang."},
+    {t:"Abaikan kerana takut",correct:false,fb:"Salah. Pembalakan haram memusnahkan habitat. Laporkan dengan selamat."}]}
+ ]},
+
+"2-1":{region:"ASIA 🌏",flag:"🌏",type:"animal",title:"Level 2-1 · Haiwan Terancam Asia",species:[
+  {name:"Panda Gergasi",sci:"Ailuropoda melanoleuca",common:"Giant Panda",emoji:"🐼",status:"Terdedah",habitat:"darat",sound:"growl",
+   image:"https://images.unsplash.com/photo-1527118732049-c88155f2107c?w=800&q=80",
+   info:{"Taburan":"Pergunungan China","Populasi liar":"~1,800 ekor","Habitat":"Hutan buluh","Pemakanan":"99% buluh","Fakta":"Logo pemuliharaan WWF"},
+   bank:[{q:"Makanan utama Panda Gergasi?",a:["Buluh","Daging","Ikan","Madu"],c:0},
+     {q:"Panda Gergasi hidup liar di negara?",a:["Jepun","China","India","Korea"],c:1},
+     {q:"Panda menjadi logo pertubuhan WWF.",tf:true},
+     {q:"Habitat semula jadi Panda?",a:["Hutan buluh pergunungan","Padang pasir","Lautan","Tundra"],c:0},
+     {q:"Panda Gergasi ialah haiwan pemburu laut.",tf:false}]},
+  {name:"Gajah Asia",sci:"Elephas maximus",common:"Asian Elephant",emoji:"🐘",status:"Terancam",habitat:"darat",sound:"trumpet",
+   image:"https://images.unsplash.com/photo-1581888227599-779811939961?w=800&q=80",
+   info:{"Taburan":"India, Thailand, Indonesia","Ancaman":"Konflik manusia","Habitat":"Hutan & padang rumput","Pemakanan":"Herbivor","Fakta":"Mamalia darat terbesar di Asia"},
+   bank:[{q:"Pemakanan Gajah Asia?",a:["Herbivor (tumbuhan)","Karnivor","Serangga","Ikan"],c:0},
+     {q:"Gajah Asia ialah mamalia darat terbesar di Asia.",tf:true},
+     {q:"Ancaman utama Gajah Asia?",a:["Konflik manusia & habitat","Sejuk","Terlalu banyak air","Harimau"],c:0},
+     {q:"Gajah Asia banyak ditemui di?",a:["India & Thailand","Eropah","Antartika","Amerika"],c:0},
+     {q:"Telinga Gajah Asia lebih besar daripada Gajah Afrika.",tf:false}]},
+  {name:"Biawak Komodo",sci:"Varanus komodoensis",common:"Komodo Dragon",emoji:"🦎",status:"Terancam",habitat:"darat",sound:"hiss",
+   image:"https://commons.wikimedia.org/wiki/Special:FilePath/Komodo_dragon_(Varanus_komodoensis).jpg?width=800",
+   info:{"Taburan":"Pulau Komodo, Indonesia","Populasi":"Terhad beberapa pulau","Habitat":"Hutan kering & sabana","Pemakanan":"Karnivor — rusa, babi, bangkai","Fakta":"Cicak terbesar dunia, air liur berbisa"},
+   bank:[{q:"Biawak Komodo ialah?",a:["Cicak terbesar dunia","Ular terpanjang","Buaya terkecil","Katak terbesar"],c:0},
+     {q:"Komodo ditemui di negara?",a:["Indonesia","Jepun","Filipina","India"],c:0},
+     {q:"Air liur Komodo berbisa.",tf:true},
+     {q:"Pemakanan Komodo?",a:["Daging & bangkai","Buluh","Rumput","Buah"],c:0},
+     {q:"Komodo mengeluarkan api dari mulutnya.",tf:false}]}
+ ],scenes:[
+  {type:"jerat",title:"Jerat Pemburu Haram!",emoji:"🪤",number:"Hubungi polis / pihak berkuasa hidupan liar",situation:"Anda jumpa jerat besi pemburu haram. Seekor haiwan terancam hampir terperangkap!",question:"Tindakan paling bertanggungjawab?",options:[
+    {t:"Ambil haiwan jadi peliharaan",correct:false,fb:"Salah. Haiwan liar terancam tidak boleh dipelihara — menyalahi undang-undang."},
+    {t:"Laporkan kepada polis/pihak berkuasa",correct:true,fb:"Betul! Laporan bantu tangkap pemburu haram & selamatkan haiwan."},
+    {t:"Pasang lebih banyak jerat",correct:false,fb:"Salah. Jerat membahayakan haiwan. Laporkan."}]}
+ ]},
+
+"2-2":{region:"ASIA 🌏",flag:"🌏",type:"plant",title:"Level 2-2 · Tumbuhan Terancam Asia",species:[
+  {name:"Bunga Bangkai",sci:"Amorphophallus titanum",common:"Titan Arum",emoji:"🌸",status:"Terancam",habitat:"darat",sound:"none",
+   image:"https://commons.wikimedia.org/wiki/Special:FilePath/Titan-arum1web.jpg?width=800",
+   info:{"Taburan":"Sumatera, Indonesia","Ciri":"Jambak bunga tertinggi dunia","Habitat":"Hutan hujan tropika","Pendebungaan":"Bau busuk menarik kumbang","Fakta":"Jarang berbunga (beberapa tahun sekali)"},
+   bank:[{q:"Bunga Bangkai terkenal kerana?",a:["Jambak bunga tertinggi dunia","Bunga terkecil","Buah termanis","Daun terlebar"],c:0},
+     {q:"Mengapa digelar 'Bunga Bangkai'?",a:["Bau busuk seperti bangkai","Hitam","Tumbuh di kubur","Beracun"],c:0},
+     {q:"Bunga Bangkai berasal dari Sumatera, Indonesia.",tf:true},
+     {q:"Bau busuknya untuk?",a:["Menarik kumbang pendebunga","Menghalau haiwan","Membunuh serangga","Tiada"],c:0},
+     {q:"Bunga Bangkai berbunga setiap hari.",tf:false}]},
+  {name:"Pokok Ginkgo",sci:"Ginkgo biloba",common:"Maidenhair Tree",emoji:"🍃",status:"Terancam",habitat:"darat",sound:"none",
+   image:"https://commons.wikimedia.org/wiki/Special:FilePath/Ginkgo_biloba_leaves.jpg?width=800",
+   info:{"Taburan":"Asli China","Ciri":"'Fosil hidup'","Habitat":"Hutan iklim sederhana","Kegunaan":"Daun ubat tradisional","Fakta":"Wujud sejak zaman dinosaur"},
+   bank:[{q:"Mengapa Ginkgo digelar 'fosil hidup'?",a:["Wujud sejak zaman dinosaur","Dari batu","Sudah pupus","Di muzium"],c:0},
+     {q:"Pokok Ginkgo berasal dari China.",tf:true},
+     {q:"Bahagian Ginkgo untuk ubat?",a:["Daun","Akar","Batu","Bunga"],c:0},
+     {q:"Bentuk daun Ginkgo?",a:["Seperti kipas","Seperti jarum","Bulat","Berduri"],c:0},
+     {q:"Ginkgo ialah pokok yang baru sahaja ditemui tahun ini.",tf:false}]},
+  {name:"Pokok Cendana",sci:"Santalum album",common:"Indian Sandalwood",emoji:"🌳",status:"Terancam",habitat:"darat",sound:"none",
+   image:"https://images.unsplash.com/photo-1567306226416-28f0efdc88ce?w=800&q=80",
+   info:{"Taburan":"India & Asia Selatan","Ciri":"Kayu wangi bernilai tinggi","Habitat":"Hutan kering","Kegunaan":"Minyak wangi & dupa","Fakta":"Diburu kerana minyak kayunya mahal"},
+   bank:[{q:"Cendana terkenal kerana?",a:["Kayu wangi & bernilai","Buah manis","Bunga besar","Daun dimakan"],c:0},
+     {q:"Ancaman utama Cendana?",a:["Penebangan berlebihan","Banjir","Salji","Tiada"],c:0},
+     {q:"Kayu Cendana digunakan untuk minyak wangi & dupa.",tf:true},
+     {q:"Pokok Cendana banyak di?",a:["India","Iceland","Greenland","Antartika"],c:0},
+     {q:"Cendana tidak bernilai dan tiada siapa memburunya.",tf:false}]}
+ ],scenes:[
+  {type:"curi",title:"Tumbuhan Liar Dicuri!",emoji:"🚯",number:"Laporkan kepada polis / pihak berkuasa",situation:"Seseorang menggali & mencuri tumbuhan terancam untuk dijual di pasaran gelap.",question:"Tindakan terbaik?",options:[
+    {t:"Beli tumbuhan itu",correct:false,fb:"Salah. Membeli menggalakkan jenayah & kepupusan."},
+    {t:"Rakam bukti & laporkan pihak berkuasa",correct:true,fb:"Betul! Bukti & laporan bantu hentikan perdagangan haram."},
+    {t:"Turut menggali untuk koleksi sendiri",correct:false,fb:"Salah. Mengambil tumbuhan terancam menyalahi undang-undang."}]}
+ ]},
+
+"3-1":{region:"DUNIA 🌍",flag:"🌍",type:"animal",title:"Level 3-1 · Haiwan Terancam Dunia",species:[
+  {name:"Gorila Gunung",sci:"Gorilla beringei beringei",common:"Mountain Gorilla",emoji:"🦍",status:"Terancam",habitat:"darat",sound:"growl",
+   image:"https://images.unsplash.com/photo-1535941339077-2dd1c7963098?w=800&q=80",
+   info:{"Taburan":"Afrika Tengah (Rwanda, Uganda, Congo)","Populasi liar":"~1,000 ekor","Habitat":"Hutan pergunungan tinggi","Pemakanan":"Herbivor","Fakta":"Primat terbesar; ~98% DNA dikongsi dengan manusia"},
+   bank:[{q:"Di benua mana Gorila Gunung hidup?",a:["Afrika","Asia","Eropah","Amerika"],c:0},
+     {q:"Pemakanan Gorila Gunung?",a:["Herbivor (daun & pucuk)","Karnivor","Ikan","Madu"],c:0},
+     {q:"Gorila berkongsi ~98% DNA dengan manusia.",tf:true},
+     {q:"Gorila Gunung tinggal di?",a:["Hutan pergunungan tinggi","Padang pasir","Lautan","Kutub"],c:0},
+     {q:"Gorila Gunung suka berburu di laut.",tf:false}]},
+  {name:"Beruang Kutub",sci:"Ursus maritimus",common:"Polar Bear",emoji:"🐻‍❄️",status:"Terdedah",habitat:"darat",sound:"roar",
+   image:"https://images.unsplash.com/photo-1589656966895-2f33e7653819?w=800&q=80",
+   info:{"Taburan":"Artik (Kutub Utara)","Ancaman":"Pemanasan global","Habitat":"Lautan & ais terapung","Pemakanan":"Karnivor — anjing laut","Fakta":"Kulitnya hitam, bulunya lutsinar"},
+   bank:[{q:"Beruang Kutub hidup di?",a:["Artik (Kutub Utara)","Hutan hujan","Gurun","Gunung tropika"],c:0},
+     {q:"Ancaman terbesar Beruang Kutub?",a:["Pemanasan global","Hujan asid","Banyak ikan","Pokok tumbang"],c:0},
+     {q:"Makanan utama Beruang Kutub ialah anjing laut.",tf:true},
+     {q:"Fakta tentang Beruang Kutub?",a:["Kulitnya hitam","Ia hijau","Tidak berbulu","Bertelur"],c:0},
+     {q:"Beruang Kutub ialah haiwan herbivor pemakan rumput.",tf:false}]},
+  {name:"Jaguar",sci:"Panthera onca",common:"Jaguar",emoji:"🐆",status:"Hampir Terancam",habitat:"darat",sound:"roar",
+   image:"https://commons.wikimedia.org/wiki/Special:FilePath/Standing_jaguar.jpg?width=800",
+   info:{"Taburan":"Amazon, Amerika Tengah & Selatan","Ancaman":"Pemusnahan hutan","Habitat":"Hutan hujan & paya","Pemakanan":"Karnivor","Fakta":"Gigitan terkuat antara kucing besar; perenang handal"},
+   bank:[{q:"Jaguar hidup liar di benua?",a:["Amerika Selatan & Tengah","Asia","Afrika","Australia"],c:0},
+     {q:"Keistimewaan Jaguar?",a:["Gigitan terkuat antara kucing besar","Tak boleh berenang","Pemakan rumput","Sangat kecil"],c:0},
+     {q:"Jaguar ialah haiwan karnivor (pemangsa).",tf:true},
+     {q:"Habitat utama Jaguar?",a:["Hutan hujan Amazon","Padang salji","Gurun","Tundra"],c:0},
+     {q:"Jaguar takut air dan tidak boleh berenang.",tf:false}]}
+ ],scenes:[
+  {type:"api",title:"Kebakaran Hutan Amazon!",emoji:"🔥",number:"Hubungi bomba / pihak berkuasa",situation:"Kebakaran besar memusnahkan hutan hujan — 'paru-paru dunia'. Haiwan terancam kehilangan habitat.",question:"Sebagai EcoRanger global, tindakan terbaik?",options:[
+    {t:"Biarkan, ia jauh dari negara saya",correct:false,fb:"Salah. Hutan hujan dunia mempengaruhi iklim seluruh planet."},
+    {t:"Maklumkan bomba & sokong pemuliharaan",correct:true,fb:"Betul! Laporan & sokongan lindungi habitat global."},
+    {t:"Tebang lebih pokok 'halang api'",correct:false,fb:"Salah. Menebang memburukkan pemusnahan hutan."}]}
+ ]},
+
+"3-2":{region:"DUNIA 🌍",flag:"🌍",type:"plant",title:"Level 3-2 · Tumbuhan Terancam Dunia",species:[
+  {name:"Pokok Baobab",sci:"Adansonia grandidieri",common:"Baobab",emoji:"🌳",status:"Terancam",habitat:"darat",sound:"none",
+   image:"https://commons.wikimedia.org/wiki/Special:FilePath/Adansonia_grandidieri04.jpg?width=800",
+   info:{"Taburan":"Madagascar, Afrika","Ciri":"Batang tebal menyimpan air","Habitat":"Kawasan kering & sabana","Kegunaan":"Buah, biji & kulit kayu","Fakta":"'Pokok terbalik'; hidup lebih 1,000 tahun"},
+   bank:[{q:"Batang Baobab istimewa kerana?",a:["Tebal & menyimpan air","Sangat nipis","Biru","Boleh bergerak"],c:0},
+     {q:"Baobab banyak di?",a:["Madagascar, Afrika","Jepun","Antartika","England"],c:0},
+     {q:"Baobab boleh hidup lebih 1,000 tahun.",tf:true},
+     {q:"Mengapa digelar 'pokok terbalik'?",a:["Dahan seperti akar","Tumbuh ke bawah","Mudah tumbang","Buah di akar"],c:0},
+     {q:"Baobab tumbuh subur di kawasan salji tebal.",tf:false}]},
+  {name:"Sequoia Gergasi",sci:"Sequoiadendron giganteum",common:"Giant Sequoia",emoji:"🌲",status:"Terancam",habitat:"darat",sound:"none",
+   image:"https://commons.wikimedia.org/wiki/Special:FilePath/General_Sherman_tree_looking_up.jpg?width=800",
+   info:{"Taburan":"California, Amerika Syarikat","Ciri":"Antara pokok terbesar dunia","Habitat":"Pergunungan Sierra Nevada","Ancaman":"Kebakaran luar kawalan","Fakta":"Hidup lebih 3,000 tahun; kulit tebal tahan api"},
+   bank:[{q:"Sequoia Gergasi ialah pokok?",a:["Antara terbesar dunia","Terkecil","Terpendek","Paling laju"],c:0},
+     {q:"Sequoia Gergasi tumbuh di California, Amerika Syarikat.",tf:true},
+     {q:"Sequoia boleh hidup berapa lama?",a:["Lebih 3,000 tahun","30 tahun","100 hari","1 tahun"],c:0},
+     {q:"Kulit kayu Sequoia?",a:["Tebal & tahan api","Sangat nipis","Beracun","Bercahaya"],c:0},
+     {q:"Sequoia ialah pokok kecil sebesar pasu bunga.",tf:false}]},
+  {name:"Kaktus Saguaro",sci:"Carnegiea gigantea",common:"Saguaro Cactus",emoji:"🌵",status:"Hampir Terancam",habitat:"darat",sound:"none",
+   image:"https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=800&q=80",
+   info:{"Taburan":"Gurun Sonora, Amerika Utara","Ciri":"Kaktus gergasi tinggi","Habitat":"Gurun panas & kering","Ancaman":"Pencurian & pembangunan","Fakta":"Simpan air dalam batang; rumah burung gurun"},
+   bank:[{q:"Saguaro menyimpan air di?",a:["Batangnya","Akar","Bunga","Duri"],c:0},
+     {q:"Saguaro tumbuh di Gurun Sonora, Amerika Utara.",tf:true},
+     {q:"Saguaro membantu hidupan lain dengan?",a:["Jadi rumah burung gurun","Memberi salji","Membuat ais","Memberi minyak"],c:0},
+     {q:"Saiz Kaktus Saguaro?",a:["Sangat tinggi (belasan meter)","Sejengkal","1 cm","Tidak tumbuh"],c:0},
+     {q:"Saguaro tumbuh di dasar laut yang dalam.",tf:false}]}
+ ],scenes:[
+  {type:"sakit",title:"Haiwan Liar Cedera!",emoji:"🩹",number:"Hubungi pusat penyelamat hidupan liar",situation:"Anda jumpa haiwan liar cedera teruk, mungkin dilanggar kenderaan.",question:"Tindakan paling betul & selamat?",options:[
+    {t:"Ubati sendiri tanpa pengetahuan",correct:false,fb:"Bahaya. Haiwan cedera boleh menyerang & anda boleh memburukkan kecederaan."},
+    {t:"Hubungi pusat penyelamat hidupan liar",correct:true,fb:"Betul! Pakar tahu cara rawat & pulihkan haiwan dengan selamat."},
+    {t:"Biarkan, 'hukum alam'",correct:false,fb:"Bagi haiwan terancam yang cedera akibat manusia, bantuan pakar beri peluang pulih."}]}
+ ]}
+};
+
+const ORDER=["1-1","1-2","2-1","2-2","3-1","3-2"];
+const SKINS=[{id:"🤠",name:"Ranger Klasik",price:0},{id:"🧑‍🌾",name:"Penjaga Hutan",price:30},{id:"🥷",name:"Pengakap Senyap",price:50},{id:"🧑‍🚀",name:"Penjelajah",price:80},{id:"🦸",name:"Wira Alam",price:120},{id:"🧙",name:"Bomoh Rimba",price:150}];
+const RANKS=[{min:0,name:"Perekrut",icon:"🌱"},{min:50,name:"Ranger Junior",icon:"🍃"},{min:130,name:"Ranger",icon:"🌿"},{min:260,name:"Ranger Pakar",icon:"🌳"},{min:450,name:"Penjaga Alam",icon:"🛡️"},{min:700,name:"Legenda EcoRanger",icon:"👑"}];
+const ACH={
+  first_stamp:{name:"Langkah Pertama",icon:"🐾",desc:"Kumpul cop pertama"},
+  perfect:{name:"Genius Alam",icon:"🧠",desc:"Kuiz sempurna 3/3"},
+  hero:{name:"Penyelamat",icon:"🚒",desc:"Selesaikan satu krisis"},
+  combo3:{name:"Rentak Panas",icon:"🔥",desc:"Capai combo x3"},
+  shopper:{name:"Bergaya",icon:"🛍️",desc:"Beli item kedai"},
+  my_done:{name:"Wira Malaysia",icon:"🇲🇾",desc:"Habiskan kedua misi Malaysia"},
+  asia_done:{name:"Penjelajah Asia",icon:"🌏",desc:"Habiskan kedua misi Asia"},
+  world_done:{name:"Juara Dunia",icon:"🌍",desc:"Habiskan semua 6 misi"}
+};
+
+/* ---------- SIMPAN / MUAT ---------- */
+let save={coins:0,xp:0,completed:[],stars:{},owned:["🤠"],equipped:"🤠",ach:[],muted:false};
+function loadSave(){try{const s=JSON.parse(localStorage.getItem("ecoRangerSave2"));if(s)save=Object.assign(save,s);}catch(e){}}
+function persist(){try{localStorage.setItem("ecoRangerSave2",JSON.stringify(save));}catch(e){}}
+loadSave();
+
+/* ---------- BUNYI (Web Audio, disintesis) ---------- */
+let actx=null;
+function ensureAudio(){ if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}} if(actx&&actx.state==="suspended")actx.resume(); }
+window.addEventListener("pointerdown",ensureAudio,{once:false});
+function tone(freq,dur,type,vol,when){ if(save.muted||!actx)return; const t=(when||actx.currentTime); const o=actx.createOscillator(),g=actx.createGain(); o.type=type||"sine"; o.frequency.setValueAtTime(freq,t); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol||.18,t+.012); g.gain.exponentialRampToValueAtTime(.0008,t+dur); o.connect(g).connect(actx.destination); o.start(t); o.stop(t+dur+.02); }
+function noise(dur,filterType,freq,vol){ if(save.muted||!actx)return; const n=Math.floor(actx.sampleRate*dur); const buf=actx.createBuffer(1,n,actx.sampleRate); const d=buf.getChannelData(0); for(let i=0;i<n;i++)d[i]=(Math.random()*2-1); const src=actx.createBufferSource(); src.buffer=buf; const f=actx.createBiquadFilter(); f.type=filterType||"lowpass"; f.frequency.value=freq||800; const g=actx.createGain(); g.gain.setValueAtTime(vol||.2,actx.currentTime); g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+dur); src.connect(f).connect(g).connect(actx.destination); src.start(); }
+const SFX={
+  click:()=>tone(440,.06,"triangle",.12),
+  correct:()=>{ensureAudio();tone(660,.1,"sine",.16);tone(880,.12,"sine",.16,actx&&actx.currentTime+.09);tone(1320,.16,"sine",.14,actx&&actx.currentTime+.18);},
+  wrong:()=>{ensureAudio();tone(200,.18,"sawtooth",.14);tone(150,.22,"sawtooth",.12,actx&&actx.currentTime+.12);},
+  collect:()=>{ensureAudio();tone(784,.09,"square",.12);tone(1175,.14,"square",.12,actx&&actx.currentTime+.08);},
+  levelup:()=>{ensureAudio();[523,659,784,1046].forEach((f,i)=>tone(f,.18,"triangle",.16,actx&&actx.currentTime+i*.1));},
+  victory:()=>{ensureAudio();[523,659,784,1046,784,1046].forEach((f,i)=>tone(f,.22,"sine",.16,actx&&actx.currentTime+i*.12));},
+  siren:()=>{ensureAudio();if(!actx||save.muted)return;for(let i=0;i<3;i++){tone(740,.22,"sine",.12,actx.currentTime+i*.36);tone(560,.22,"sine",.12,actx.currentTime+i*.36+.2);}},
+  fire:()=>noise(.5,"lowpass",500,.12),
+  splash:()=>noise(.35,"lowpass",900,.16),
+  hiss:()=>noise(.5,"highpass",2200,.1)
+};
+function animalSound(kind){ ensureAudio(); if(!actx||save.muted)return; const t=actx.currentTime;
+  if(kind==="roar"){noise(.6,"lowpass",380,.18);tone(110,.5,"sawtooth",.12);tone(90,.55,"sawtooth",.10,t+.08);}
+  else if(kind==="growl"){noise(.45,"lowpass",300,.14);tone(130,.4,"sawtooth",.10);}
+  else if(kind==="trumpet"){tone(300,.18,"sawtooth",.14);tone(520,.3,"sawtooth",.14,t+.12);tone(420,.22,"sawtooth",.12,t+.36);}
+  else if(kind==="call"){tone(620,.18,"sine",.14);tone(840,.2,"sine",.14,t+.18);tone(560,.22,"sine",.12,t+.4);}
+  else if(kind==="hiss"){noise(.5,"highpass",2400,.12);}
+  else if(kind==="splash"){noise(.3,"lowpass",1000,.18);}
+}
+function toggleMute(){ save.muted=!save.muted; persist(); refreshMute(); if(!save.muted){ensureAudio();SFX.click();} }
+function refreshMute(){ const ic=save.muted?'<i class="fa-solid fa-volume-xmark"></i>':'<i class="fa-solid fa-volume-high"></i>'; ["muteBtn","muteBtn2"].forEach(id=>{const e=document.getElementById(id);if(e)e.innerHTML=ic;}); }
+
+/* ---------- CACHE IMEJ ---------- */
+const imgCache={};
+function getImg(url){ if(imgCache[url])return imgCache[url]; const im=new Image(); im._ready=false; im.onload=()=>im._ready=true; im.onerror=()=>im._ready=false; im.src=url; imgCache[url]=im; return im; }
+
+/* ---------- SKRIN ---------- */
+function showScreen(id){ document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active")); document.getElementById(id).classList.add("active"); syncHUD(); }
+function syncHUD(){ const r=rankFor(save.xp); ["startCoins","levelCoins","storeCoins","hudCoins"].forEach(i=>{const e=document.getElementById(i);if(e)e.innerText=save.coins;}); const sr=document.getElementById("startRank"); if(sr)sr.innerHTML=r.icon+" "+r.name; const hr=document.getElementById("hudRank"); if(hr)hr.innerHTML=r.icon+" "+r.name; refreshMute(); }
+function goLevels(){ SFX.click(); buildLevelGrid(); showScreen("screen-levels"); }
+function openStore(){ SFX.click(); buildStore(); showScreen("screen-store"); }
+function openAch(){ SFX.click(); buildAch(); showScreen("screen-ach"); }
+function openHelp(){ SFX.click(); const m=document.getElementById("helpModal"); m.classList.remove("hidden"); m.classList.add("flex"); }
+function closeHelp(){ const m=document.getElementById("helpModal"); m.classList.add("hidden"); m.classList.remove("flex"); }
+
+/* ---------- PANGKAT / XP / GANJARAN ---------- */
+function rankFor(xp){ let r=RANKS[0]; for(const x of RANKS) if(xp>=x.min) r=x; return r; }
+function addXP(n){ const before=rankFor(save.xp); save.xp+=n; const after=rankFor(save.xp); persist(); syncHUD(); if(after.name!==before.name){ SFX.levelup(); toast(after.icon+" Naik Pangkat: <b>"+after.name+"</b>!","sky"); } }
+function addCoins(n){ save.coins+=n; persist(); syncHUD(); }
+function unlockAch(id){ if(save.ach.indexOf(id)>=0)return; save.ach.push(id); persist(); const a=ACH[id]; SFX.levelup(); toast(a.icon+" Pencapaian: <b>"+a.name+"</b>","amber"); }
+function toast(html,color){ const c={emerald:"from-emerald-400 to-green-500",amber:"from-amber-400 to-orange-500",sky:"from-sky-400 to-blue-500",rose:"from-rose-400 to-pink-500"}[color||"emerald"]; const el=document.createElement("div"); el.className="toast pointer-events-none w-full text-center text-white font-bold text-sm px-4 py-2.5 rounded-2xl shadow-lg bg-gradient-to-r "+c; el.innerHTML=html; document.getElementById("toastLayer").appendChild(el); setTimeout(()=>{el.style.transition="opacity .4s,transform .4s";el.style.opacity="0";el.style.transform="translateY(-12px)";setTimeout(()=>el.remove(),420);},1900); }
+
+/* ---------- PILIH LEVEL ---------- */
+function isUnlocked(key){ const i=ORDER.indexOf(key); return i===0||save.completed.indexOf(ORDER[i-1])>=0; }
+function buildLevelGrid(){
+  const r=rankFor(save.xp); const next=RANKS[RANKS.indexOf(r)+1];
+  const prog=next?Math.min(100,Math.round((save.xp-r.min)/(next.min-r.min)*100)):100;
+  document.getElementById("rankBar").innerHTML='<div class="text-3xl">'+r.icon+'</div><div class="flex-1"><div class="flex justify-between text-xs font-bold mb-1"><span class="text-emerald-700">'+r.name+'</span><span class="text-slate-400">'+save.xp+' XP'+(next?' • '+(next.min-save.xp)+' lagi → '+next.name:''  )+'</span></div><div class="w-full bg-emerald-100 h-2.5 rounded-full overflow-hidden"><div class="sheen h-full rounded-full" style="width:'+prog+'%"></div></div></div>';
+  const grid=document.getElementById("levelGrid"); grid.innerHTML="";
+  ORDER.forEach(key=>{ const st=STAGES[key],done=save.completed.indexOf(key)>=0,open=isUnlocked(key),stars=save.stars[key]||0;
+    const card=document.createElement("div");
+    card.className="btn-press relative p-4 rounded-3xl border-2 transition-all "+(open?"bg-white border-emerald-200 hover:border-emerald-400 cursor-pointer shadow-md":"bg-slate-100 border-slate-200 opacity-70");
+    let starHTML=""; if(done){ for(let s=0;s<3;s++) starHTML+= s<stars?"⭐":"<span class='opacity-25'>⭐</span>"; }
+    card.innerHTML='<div class="flex justify-between items-start mb-2"><div class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl '+(st.type==="animal"?"bg-amber-100":"bg-emerald-100")+'">'+(st.type==="animal"?"🐾":"🌿")+'</div>'+(done?'<span class="text-emerald-500 text-xl"><i class="fa-solid fa-circle-check"></i></span>':(open?'<span class="text-emerald-400 text-xl"><i class="fa-solid fa-play"></i></span>':'<span class="text-slate-400 text-xl"><i class="fa-solid fa-lock"></i></span>'))+'</div><p class="text-[10px] font-extrabold text-amber-500 uppercase tracking-wide">'+st.region+'</p><h3 class="display font-extrabold text-slate-800 text-base leading-tight">'+st.title+'</h3><p class="text-[11px] text-slate-500 mt-1">'+st.species.length+' spesies • '+st.scenes.length+' krisis</p><div class="text-sm mt-1">'+starHTML+'</div>';
+    if(open)card.onclick=()=>{SFX.click();startStage(key);};
+    grid.appendChild(card);
+  });
+}
+
+/* ---------- KEDAI / PENCAPAIAN ---------- */
+function buildStore(){ const grid=document.getElementById("storeGrid"); grid.innerHTML="";
+  SKINS.forEach(sk=>{ const owned=save.owned.indexOf(sk.id)>=0,eq=save.equipped===sk.id; const card=document.createElement("div");
+    card.className="bg-white p-4 rounded-3xl border-2 text-center shadow-sm "+(eq?"border-emerald-400":"border-slate-100");
+    let btn; if(eq)btn='<span class="block w-full py-2 sheen text-white text-xs font-bold rounded-xl">✓ DIPAKAI</span>';
+    else if(owned)btn='<button onclick="equipSkin(\''+sk.id+'\')" class="btn-press w-full py-2 bg-slate-700 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl">Pakai</button>';
+    else btn='<button onclick="buySkin(\''+sk.id+'\','+sk.price+')" class="btn-press w-full py-2 bg-amber-400 hover:bg-amber-500 text-white text-xs font-bold rounded-xl"><i class="fa-solid fa-coins"></i> '+sk.price+'</button>';
+    card.innerHTML='<div class="text-5xl mb-2">'+sk.id+'</div><p class="text-xs font-bold text-slate-700 mb-2">'+sk.name+'</p>'+btn; grid.appendChild(card); });
+}
+function buySkin(id,price){ if(save.coins<price){SFX.wrong();toast("Syiling tak cukup! Selesaikan misi.","rose");return;} save.coins-=price; save.owned.push(id); save.equipped=id; persist(); SFX.collect(); unlockAch("shopper"); buildStore(); syncHUD(); }
+function equipSkin(id){ save.equipped=id; persist(); SFX.click(); buildStore(); }
+function buildAch(){ const grid=document.getElementById("achGrid"); grid.innerHTML="";
+  Object.keys(ACH).forEach(id=>{ const a=ACH[id],got=save.ach.indexOf(id)>=0; const card=document.createElement("div");
+    card.className="p-4 rounded-3xl text-center border-2 "+(got?"bg-white border-amber-300 shadow-md":"bg-slate-100 border-slate-200");
+    card.innerHTML='<div class="text-4xl mb-1 '+(got?"":"grayscale opacity-40")+'">'+a.icon+'</div><p class="text-xs font-extrabold '+(got?"text-slate-800":"text-slate-400")+'">'+a.name+'</p><p class="text-[10px] text-slate-400 mt-0.5">'+a.desc+'</p>'+(got?'':'<p class="text-[9px] text-slate-300 mt-1">🔒 Terkunci</p>'); grid.appendChild(card); });
+}
+
+/* ===================== ENJIN ===================== */
+const canvas=document.getElementById("gameCanvas"),ctx=canvas.getContext("2d");
+const VIEW_W=900,VIEW_H=560,WORLD_W=2600,WORLD_H=2000;
+let DPR=1;
+function sizeCanvas(){ DPR=Math.min(window.devicePixelRatio||1,2); canvas.width=VIEW_W*DPR; canvas.height=VIEW_H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
+sizeCanvas(); window.addEventListener("resize",sizeCanvas);
+
+const player={x:WORLD_W/2,y:WORLD_H-200,speed:240,size:20,face:1};
+const camera={x:0,y:0};
+let keys={},lastTime=0,gameActive=false,modalOpen=false;
+let stageKey=null,stage=null,stageSpecies=[],stageScenes=[],targetIndex=0,doorActive=false,targetArmed=true;
+let trees=[],ponds=[],clearings=[],flowers=[],responders=[];
+let stageStars={mistakes:0};
+const door={x:WORLD_W/2,y:150};
+
+/* sprite pokok */
+let treeSprites=[];
+function makeTreeSprite(scale,pal){ const w=Math.round(120*scale),h=Math.round(150*scale); const c=document.createElement("canvas");c.width=w;c.height=h; const g=c.getContext("2d"); const cx=w/2,baseY=h*0.78;
+  g.fillStyle="rgba(0,0,0,0.18)"; g.beginPath(); g.ellipse(cx,baseY+6*scale,34*scale,12*scale,0,0,Math.PI*2); g.fill();
+  const tg=g.createLinearGradient(cx-7*scale,0,cx+7*scale,0); tg.addColorStop(0,"#8a5a2b");tg.addColorStop(.5,"#a9743a");tg.addColorStop(1,"#5e3c1c"); g.fillStyle=tg; g.fillRect(cx-6*scale,baseY-22*scale,12*scale,30*scale);
+  const blobs=[[0,-58,30],[-22,-40,24],[22,-40,24],[-12,-24,22],[12,-24,22],[0,-34,30]];
+  blobs.forEach(b=>{const bx=cx+b[0]*scale,by=baseY+b[1]*scale,br=b[2]*scale; const rg=g.createRadialGradient(bx-br*0.3,by-br*0.35,br*0.2,bx,by,br); rg.addColorStop(0,pal[2]);rg.addColorStop(.6,pal[1]);rg.addColorStop(1,pal[0]); g.fillStyle=rg; g.beginPath();g.arc(bx,by,br,0,Math.PI*2);g.fill();});
+  g.fillStyle="rgba(255,255,255,0.18)"; g.beginPath();g.arc(cx-10*scale,baseY-52*scale,11*scale,0,Math.PI*2);g.fill();
+  return {canvas:c,w,h,footY:baseY};
+}
+function initTreeSprites(p){ treeSprites=[]; p.forEach(x=>{treeSprites.push(makeTreeSprite(1,x));treeSprites.push(makeTreeSprite(.78,x));}); }
+
+function rand(a,b){return Math.random()*(b-a)+a;}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function dist(ax,ay,bx,by){return Math.hypot(ax-bx,ay-by);}
+
+function inPond(x,y){ for(const p of ponds){ if(dist(x,y,p.x,p.y)<p.r*0.92) return p; } return null; }
+function collides(nx,ny){ if(nx<40||nx>WORLD_W-40||ny<40||ny>WORLD_H-40)return true; for(const t of trees){ if(t.burning)continue; if(dist(nx,ny,t.x,t.y)<t.cr)return true; } return false; }
+
+function buildWorld(){
+  trees=[];ponds=[];clearings=[];flowers=[];responders=[];
+  const region=stage.region; let pal;
+  if(region.indexOf("MALAYSIA")>=0)pal=[["#1f7a4d","#2fae6a","#7ef0ab"],["#256b3a","#3aa856","#86e08f"]];
+  else if(region.indexOf("ASIA")>=0)pal=[["#1f7a5a","#22a08f","#74e6cf"],["#3a7a2e","#62a83f","#bff06a"]];
+  else pal=[["#8a6a2f","#b88a3a","#f0c46a"],["#3a6a3a","#5fa83f","#a6e06a"]];
+  initTreeSprites(pal);
+  // tasik organik
+  const nPonds=region.indexOf("DUNIA")>=0?3:4;
+  for(let i=0;i<nPonds;i++){ ponds.push(makeBlob(rand(380,WORLD_W-380),rand(360,WORLD_H-360),rand(150,230))); }
+  // kawasan lapang (habitat darat) - bukan blok, bentuk organik
+  for(let i=0;i<10;i++){ let cx=rand(260,WORLD_W-260),cy=rand(260,WORLD_H-260); if(inPond(cx,cy))continue; clearings.push(makeBlob(cx,cy,rand(120,180))); }
+  // pagar pokok sempadan
+  for(let x=0;x<=WORLD_W;x+=72){ pushTree(x,32); pushTree(x,WORLD_H-32); }
+  for(let y=0;y<=WORLD_H;y+=72){ pushTree(32,y); pushTree(WORLD_W-32,y); }
+  // pokok dalaman (elak tasik, kawasan lapang, pintu, pemain)
+  for(let i=0;i<150;i++){ let rx=rand(90,WORLD_W-90),ry=rand(90,WORLD_H-90);
+    if(inPond(rx,ry))continue; let inClear=clearings.some(c=>dist(rx,ry,c.x,c.y)<c.r*0.7);
+    if(inClear)continue; if(dist(rx,ry,player.x,player.y)<180||dist(rx,ry,door.x,door.y)<150)continue;
+    if(!collides(rx,ry))pushTree(rx,ry); }
+  // bunga hiasan dalam kawasan lapang
+  clearings.forEach(c=>{ for(let i=0;i<10;i++){ let a=Math.random()*Math.PI*2,d=Math.random()*c.r*0.8; flowers.push({x:c.x+Math.cos(a)*d,y:c.y+Math.sin(a)*d,c:["#fb7185","#fbbf24","#a78bfa","#f472b6","#fde047"][Math.floor(Math.random()*5)],s:rand(4,7)}); } });
+}
+function makeBlob(x,y,r){ const pts=[],n=10; for(let i=0;i<n;i++){ const a=i/n*Math.PI*2; const rr=r*rand(0.78,1.12); pts.push({x:x+Math.cos(a)*rr,y:y+Math.sin(a)*rr}); } return {x,y,r,pts}; }
+function pushTree(x,y){ trees.push({x,y,si:Math.floor(Math.random()*treeSprites.length),cr:22,burning:false}); }
+
+function placeSpecies(){
+  stageSpecies=JSON.parse(JSON.stringify(stage.species));
+  stageSpecies.forEach(sp=>{ getImg(sp.image);
+    if(sp.habitat==="air" && ponds.length){ const p=ponds[Math.floor(Math.random()*ponds.length)]; sp.x=p.x+rand(-p.r*0.4,p.r*0.4); sp.y=p.y+rand(-p.r*0.4,p.r*0.4); }
+    else { const landClear=clearings.filter(c=>!inPond(c.x,c.y)); const c=landClear.length?landClear[Math.floor(Math.random()*landClear.length)]:{x:rand(300,WORLD_W-300),y:rand(300,WORLD_H-300)}; sp.x=c.x+rand(-40,40); sp.y=c.y+rand(-40,40); }
+    sp.found=false; });
+}
+function placeScenes(){
+  stageScenes=JSON.parse(JSON.stringify(stage.scenes));
+  stageScenes.forEach(sc=>{ let hx,hy,tries=0;
+    do{ hx=rand(220,WORLD_W-220); hy=rand(220,WORLD_H-220); tries++; }
+    while((inPond(hx,hy)||dist(hx,hy,player.x,player.y)<260||dist(hx,hy,door.x,door.y)<200)&&tries<200);
+    sc.x=hx;sc.y=hy;sc.resolved=false;sc.resolving=false;sc.fireLife=1;
+    // titik api untuk babak kebakaran (hutan terbakar)
+    if(sc.type==="api"){ sc.fireSpots=[]; for(let i=0;i<10;i++){ const a=Math.random()*Math.PI*2,d=Math.random()*135; sc.fireSpots.push({x:hx+Math.cos(a)*d,y:hy+Math.sin(a)*d,ph:Math.random()*6,sz:rand(.8,1.3)}); }
+      // bakar pokok sedia ada yang berdekatan
+      trees.forEach(t=>{ if(dist(t.x,t.y,hx,hy)<160) t.burning=true; });
+      // tanam beberapa pokok terbakar supaya kelihatan sebuah hutan menyala
+      for(let i=0;i<6;i++){ const a=Math.random()*Math.PI*2,d=rand(40,140); const bx=hx+Math.cos(a)*d,by=hy+Math.sin(a)*d; if(inPond(bx,by))continue; trees.push({x:bx,y:by,si:Math.floor(Math.random()*treeSprites.length),cr:22,burning:true}); } }
+  });
+}
+
+function startStage(key){
+  ensureAudio();
+  stageKey=key; stage=STAGES[key];
+  player.x=WORLD_W/2; player.y=WORLD_H-200; camera.x=player.x-VIEW_W/2; camera.y=player.y-VIEW_H/2;
+  buildWorld(); placeSpecies(); placeScenes();
+  targetIndex=0; doorActive=false; targetArmed=true; stageStars={mistakes:0};
+  document.getElementById("hudZone").innerText=stage.region+" — "+(stage.type==="animal"?"Haiwan":"Tumbuhan");
+  buildStampRow(); updateObjective(); syncHUD();
+  showScreen("screen-game"); gameActive=true; modalOpen=false; keys={};
+  if(!window._loop){ window._loop=true; lastTime=0; requestAnimationFrame(gameLoop); }
+}
+function quitToLevels(){ SFX.click(); gameActive=false; goLevels(); }
+
+function buildStampRow(){ const row=document.getElementById("stampRow"); row.innerHTML="";
+  stageSpecies.forEach((sp,i)=>{ const d=document.createElement("div"); d.id="stamp-"+i; d.className="w-8 h-8 rounded-xl bg-white/70 border-2 border-white/80 flex items-center justify-center text-base shadow"; d.innerText="❔"; row.appendChild(d); });
+}
+function compass(tx,ty){ const ang=Math.atan2(ty-player.y,tx-player.x); let deg=(ang*180/Math.PI+360)%360,idx=Math.round(deg/45)%8;
+  return {name:["Timur","Tenggara","Selatan","Barat Daya","Barat","Barat Laut","Utara","Timur Laut"][idx],arrow:["➡️","↘️","⬇️","↙️","⬅️","↖️","⬆️","↗️"][idx]}; }
+
+function updateObjective(){
+  const found=stageSpecies.filter(s=>s.found).length;
+  const tT=document.getElementById("targetThumb"),tN=document.getElementById("targetName"),tD=document.getElementById("targetDir"),obj=document.getElementById("hudObjective");
+  if(doorActive){ tT.innerText="🚪"; tN.innerText="Portal Terbuka!"; const c=compass(door.x,door.y); tD.innerText=c.arrow+" "+c.name; obj.innerText="✅ Semua cop dikumpul! Menuju portal untuk tamat."; }
+  else if(targetIndex<stageSpecies.length){ const sp=stageSpecies[targetIndex];
+    const im=getImg(sp.image); tT.innerHTML = im._ready?'<img src="'+sp.image+'" class="w-full h-full object-cover">':sp.emoji;
+    tN.innerText=sp.name; obj.innerText="🎯 Jejaki "+sp.name+(sp.habitat==="air"?" (di air!)":"")+" — "+(found)+"/"+stageSpecies.length+" cop"; }
+}
+
+/* ---------- SPESIES & KUIZ ---------- */
+let quiz=[],qIndex=0,qCorrect=0,combo=0,currentSpecies=null;
+function buildQuizFor(sp){
+  let pool=[];
+  sp.bank.forEach(q=>{ if(q.tf!==undefined) pool.push({kind:"text",prompt:q.q,opts:[{text:"✅ Betul",correct:q.tf===true},{text:"❌ Salah",correct:q.tf===false}]});
+    else pool.push({kind:"text",prompt:q.q,opts:q.a.map((t,i)=>({text:t,correct:i===q.c}))}); });
+  // soalan kenal-pasti gambar
+  const others=stageSpecies.filter(x=>x.name!==sp.name).slice(0,2);
+  if(others.length>=2){ const opts=[{img:sp.image,correct:true}].concat(others.map(o=>({img:o.image,correct:false}))); pool.push({kind:"image",prompt:"Yang manakah "+sp.name+"? Pilih gambar betul.",opts:opts}); }
+  pool=shuffle(pool).slice(0,3).map(q=>({kind:q.kind,prompt:q.prompt,opts:shuffle(q.opts.slice())}));
+  return pool;
+}
+function openSpecies(sp){ currentSpecies=sp; modalOpen=true; keys={}; ensureAudio(); if(sp.sound&&sp.sound!=="none")animalSound(sp.sound); else SFX.collect();
+  document.getElementById("spName").innerText=sp.name; document.getElementById("spSci").innerText=sp.sci+" • "+sp.common; document.getElementById("spStatus").innerText=sp.status; document.getElementById("spFallback").innerText=sp.emoji;
+  const img=document.getElementById("spImg"); img.style.display="block"; img.src=sp.image; img.onerror=function(){this.style.display="none";};
+  const info=document.getElementById("spInfo"); info.innerHTML=""; for(const k in sp.info) info.innerHTML+='<div class="bg-slate-50 border border-slate-100 p-2.5 rounded-xl"><b class="block text-[10px] text-emerald-600 uppercase tracking-wide mb-0.5">'+k+'</b><span class="text-slate-700">'+sp.info[k]+'</span></div>';
+  quiz=buildQuizFor(sp); qIndex=0; qCorrect=0;
+  document.getElementById("spHeader").style.display="block";
+  document.getElementById("studyView").classList.remove("hidden"); document.getElementById("quizView").classList.add("hidden"); document.getElementById("quizResult").classList.add("hidden");
+  const m=document.getElementById("speciesModal"); m.classList.remove("hidden"); m.classList.add("flex");
+}
+function closeSpecies(){ const m=document.getElementById("speciesModal"); m.classList.add("hidden"); m.classList.remove("flex"); modalOpen=false; }
+function startQuiz(){ SFX.click(); document.getElementById("spHeader").style.display="none"; document.getElementById("studyView").classList.add("hidden"); document.getElementById("quizView").classList.remove("hidden"); renderQ(); }
+function renderQ(){
+  document.getElementById("qNum").innerText=qIndex+1;
+  const dots=document.getElementById("qDots"); dots.innerHTML=""; for(let i=0;i<3;i++){ dots.innerHTML+='<div class="flex-1 h-1.5 rounded-full '+(i<qIndex?"bg-emerald-400":(i===qIndex?"bg-amber-300":"bg-slate-200"))+'"></div>'; }
+  const q=quiz[qIndex];
+  document.getElementById("qKind").innerHTML = q.kind==="image"?'<i class="fa-solid fa-image"></i> Kenal Pasti Gambar' : (q.opts.length===2?'<i class="fa-solid fa-circle-half-stroke"></i> Betul / Salah':'<i class="fa-solid fa-list-check"></i> Pilihan');
+  document.getElementById("qText").innerText=q.prompt;
+  const cp=document.getElementById("comboPill"); if(combo>=2){cp.classList.remove("hidden");cp.innerText="🔥 Combo x"+combo;}else cp.classList.add("hidden");
+  const box=document.getElementById("qOptions"); box.innerHTML=""; box.className = q.kind==="image"?"grid grid-cols-3 gap-2":"grid gap-2";
+  q.opts.forEach(opt=>{ const b=document.createElement("button"); b.className="btn-press";
+    if(q.kind==="image"){ b.className+=" rounded-2xl overflow-hidden border-2 border-slate-200 hover:border-emerald-400 aspect-square bg-slate-100"; b.innerHTML='<img src="'+opt.img+'" class="w-full h-full object-cover">'; }
+    else { b.className+=" w-full text-left p-3 bg-slate-50 border-2 border-slate-200 rounded-2xl text-sm text-slate-700 font-semibold hover:border-emerald-400"; b.innerText=opt.text; }
+    b.onclick=()=>answerQ(b,opt.correct,box); box.appendChild(b); });
+}
+function answerQ(btn,correct,box){
+  for(const b of box.children) b.disabled=true;
+  if(correct){ btn.classList.add("ring-4","ring-emerald-300"); btn.style.borderColor="#10b981"; btn.style.background=btn.querySelector("img")?"":"#dcfce7"; qCorrect++; combo++; SFX.correct();
+    let bonus=combo>=2?combo:0; addCoins(5+bonus); addXP(8);
+    if(combo>=2) toast("🔥 Combo x"+combo+" +"+(5+bonus)+" syiling","amber"); if(combo>=3)unlockAch("combo3");
+  } else { btn.style.borderColor="#ef4444"; btn.style.background=btn.querySelector("img")?"":"#fee2e2"; combo=0; stageStars.mistakes++; SFX.wrong();
+    for(const b of box.children){ const idx=[...box.children].indexOf(b); if(quiz[qIndex].opts[idx].correct){ b.style.borderColor="#10b981"; b.style.background=b.querySelector("img")?"":"#dcfce7"; } }
+  }
+  setTimeout(()=>{ qIndex++; if(qIndex<quiz.length)renderQ(); else quizDone(); },1050);
+}
+function quizDone(){
+  document.getElementById("qOptions").innerHTML=""; document.getElementById("qText").innerText="Keputusan kuiz:";
+  document.getElementById("comboPill").classList.add("hidden");
+  const r=document.getElementById("quizResult"); r.classList.remove("hidden");
+  if(qCorrect>=2){ addCoins(10); addXP(20); unlockAch("first_stamp"); if(qCorrect===3)unlockAch("perfect");
+    r.className="mt-4 p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200 text-emerald-700 text-sm font-semibold text-center";
+    r.innerHTML="🎉 Hebat! Skor "+qCorrect+"/3"+(qCorrect===3?" — SEMPURNA!":"")+"<br><span class='text-amber-500'>+"+(qCorrect===3?"genius bonus ":"")+"syiling & XP</span><br><button onclick=\"claimStamp()\" class=\"btn-press w-full py-2.5 sheen text-white font-bold rounded-xl mt-3\">Terima Cop 🏅</button>"; SFX.collect();
+  } else {
+    r.className="mt-4 p-4 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-600 text-sm font-semibold text-center";
+    r.innerHTML="❌ Skor "+qCorrect+"/3 (perlu 2).<br>Jom kaji semula!<br><button onclick=\"retryStudy()\" class=\"btn-press w-full py-2.5 bg-slate-600 hover:bg-slate-700 text-white font-bold rounded-xl mt-3\">Kaji Semula 🔁</button>";
+  }
+}
+function retryStudy(){ openSpecies(currentSpecies); }
+function claimStamp(){
+  const sp=stageSpecies[targetIndex]; sp.found=true; const st=document.getElementById("stamp-"+targetIndex); st.innerText=sp.emoji; st.className="w-8 h-8 rounded-xl bg-emerald-400 border-2 border-white flex items-center justify-center text-base shadow pop";
+  targetIndex++; targetArmed=true; closeSpecies();
+  if(stageSpecies.every(s=>s.found)){ doorActive=true; toast("🚪 Portal misi telah terbuka!","sky"); }
+  updateObjective();
+}
+
+/* ---------- BABAK / KRISIS ---------- */
+let currentScene=null;
+function openScene(sc){ currentScene=sc; modalOpen=true; keys={}; SFX.click();
+  const respColor={api:"linear-gradient(135deg,#f97316,#ef4444)",pembalakan:"linear-gradient(135deg,#a16207,#854d0e)",jerat:"linear-gradient(135deg,#475569,#1e293b)",pemburu:"linear-gradient(135deg,#475569,#1e293b)",curi:"linear-gradient(135deg,#7c3aed,#4c1d95)",sakit:"linear-gradient(135deg,#0ea5e9,#0369a1)"}[sc.type]||"linear-gradient(135deg,#f97316,#ef4444)";
+  document.getElementById("scBanner").style.background=respColor;
+  document.getElementById("scIcon").innerText=sc.emoji; document.getElementById("scTitle").innerText=sc.title; document.getElementById("scSituation").innerText=sc.situation; document.getElementById("scQuestion").innerText=sc.question;
+  const nb=document.getElementById("scNumberBox"); if(sc.number){nb.classList.remove("hidden");document.getElementById("scNumber").innerText=sc.number;}else nb.classList.add("hidden");
+  document.getElementById("scFeedback").classList.add("hidden");
+  const box=document.getElementById("scOptions"); box.innerHTML="";
+  shuffle(sc.options.slice()).forEach(opt=>{ const b=document.createElement("button"); b.className="btn-press w-full text-left p-3 bg-slate-50 border-2 border-slate-200 rounded-2xl text-sm text-slate-700 font-semibold hover:border-amber-400"; b.innerText=opt.t; b.onclick=()=>sceneAnswer(b,opt,box); box.appendChild(b); });
+  const m=document.getElementById("sceneModal"); m.classList.remove("hidden"); m.classList.add("flex");
+}
+function sceneAnswer(btn,opt,box){ const fb=document.getElementById("scFeedback"); fb.classList.remove("hidden");
+  if(opt.correct){ for(const b of box.children)b.disabled=true; btn.style.borderColor="#10b981"; btn.style.background="#dcfce7"; SFX.correct();
+    fb.className="mt-3 p-3 rounded-2xl bg-emerald-50 border-2 border-emerald-200 text-emerald-700 text-sm font-semibold text-center";
+    fb.innerHTML="✅ "+opt.fb+"<br><button onclick=\"launchRescue()\" class=\"btn-press w-full py-2.5 sheen text-white font-bold rounded-xl mt-2\">Panggil Bantuan 🚨</button>";
+  } else { btn.style.borderColor="#ef4444"; btn.style.background="#fee2e2"; btn.disabled=true; stageStars.mistakes++; SFX.wrong();
+    fb.className="mt-3 p-3 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-600 text-sm font-semibold text-center"; fb.innerHTML="❌ "+opt.fb+"<br><b>Cuba lagi.</b>"; }
+}
+function launchRescue(){ const sc=currentScene; const m=document.getElementById("sceneModal"); m.classList.add("hidden"); m.classList.remove("flex"); modalOpen=false;
+  const real=stageScenes.find(s=>s.x===sc.x&&s.y===sc.y); if(!real||real.resolving||real.resolved)return; real.resolving=true;
+  const vtype={api:"bomba",pembalakan:"polis",jerat:"polis",pemburu:"polis",curi:"polis",sakit:"vet"}[real.type]||"polis";
+  // datang dari bawah skrin menuju babak
+  responders.push({type:vtype,scene:real,x:real.x,y:Math.min(WORLD_H-60,real.y+520),tx:real.x,ty:real.y+78,phase:"drive",t:0});
+  SFX.siren(); toast((vtype==="bomba"?"🚒 Trak Bomba":vtype==="vet"?"🚑 Pasukan Penyelamat":"🚓 Polis")+" dalam perjalanan!","rose");
+}
+function resolveScene(real){ real.resolved=true; real.resolving=false; addCoins(10); addXP(15); unlockAch("hero"); SFX.victory(); toast("✅ Krisis selesai! +10 syiling +15 XP","emerald"); }
+
+/* ---------- KEMENANGAN ---------- */
+function completeStage(){ gameActive=false; if(save.completed.indexOf(stageKey)<0)save.completed.push(stageKey);
+  let stars=1; if(stageScenes.every(s=>s.resolved))stars++; if(stageStars.mistakes===0)stars++;
+  save.stars[stageKey]=Math.max(save.stars[stageKey]||0,stars); addXP(30); persist();
+  // pencapaian kawasan
+  if(save.completed.indexOf("1-1")>=0&&save.completed.indexOf("1-2")>=0)unlockAch("my_done");
+  if(save.completed.indexOf("2-1")>=0&&save.completed.indexOf("2-2")>=0)unlockAch("asia_done");
+  if(ORDER.every(k=>save.completed.indexOf(k)>=0))unlockAch("world_done");
+  const idx=ORDER.indexOf(stageKey),isFinal=idx===ORDER.length-1;
+  document.getElementById("winEmoji").innerText=isFinal?"👑":"🏆";
+  document.getElementById("winTitle").innerText=isFinal?"DUNIA DISELAMATKAN!":"Misi Selesai!";
+  document.getElementById("winStars").innerHTML="⭐".repeat(stars)+"<span class='opacity-20'>"+"⭐".repeat(3-stars)+"</span>";
+  document.getElementById("winStamps").innerText=stageSpecies.length+"/"+stageSpecies.length;
+  document.getElementById("winCoins").innerText=save.coins; document.getElementById("winXp").innerText=save.xp;
+  document.getElementById("winText").innerHTML=isFinal?"Tahniah EcoRanger! Anda melindungi hidupan terancam di <b>Malaysia, Asia & dunia</b>. Anda juara <b>SDG 15</b>! 🌍":"Hebat! Anda lengkapkan <b>"+stage.title+"</b>.";
+  const btns=document.getElementById("winButtons"); btns.innerHTML="";
+  if(!isFinal){ const next=ORDER[idx+1]; btns.innerHTML="<button onclick=\"hideWin();startStage('"+next+"')\" class=\"btn-press w-full py-3 sheen text-white display font-bold rounded-2xl text-base\">Misi Seterusnya →</button>"; }
+  btns.innerHTML+="<button onclick=\"hideWin();goLevels()\" class=\"btn-press w-full py-3 bg-slate-100 text-slate-700 font-bold rounded-2xl\">Peta Misi</button>";
+  const m=document.getElementById("winModal"); m.classList.remove("hidden"); m.classList.add("flex"); SFX.victory();
+}
+function hideWin(){ const m=document.getElementById("winModal"); m.classList.add("hidden"); m.classList.remove("flex"); }
+
+/* ---------- INPUT ---------- */
+window.addEventListener("keydown",e=>{const k=e.key.toLowerCase(); if(["arrowup","w"].indexOf(k)>=0)keys.w=true; if(["arrowdown","s"].indexOf(k)>=0)keys.s=true; if(["arrowleft","a"].indexOf(k)>=0)keys.a=true; if(["arrowright","d"].indexOf(k)>=0)keys.d=true;});
+window.addEventListener("keyup",e=>{const k=e.key.toLowerCase(); if(["arrowup","w"].indexOf(k)>=0)keys.w=false; if(["arrowdown","s"].indexOf(k)>=0)keys.s=false; if(["arrowleft","a"].indexOf(k)>=0)keys.a=false; if(["arrowright","d"].indexOf(k)>=0)keys.d=false;});
+function bindBtn(id,k){const b=document.getElementById(id);if(!b)return;const dn=e=>{e.preventDefault();keys[k]=true;};const up=e=>{e.preventDefault();keys[k]=false;};b.onmousedown=dn;b.onmouseup=up;b.onmouseleave=up;b.ontouchstart=dn;b.ontouchend=up;}
+bindBtn("ctrl-up","w");bindBtn("ctrl-down","s");bindBtn("ctrl-left","a");bindBtn("ctrl-right","d");
+document.getElementById("btnAction").onclick=()=>{ if(window._nearbyScene)openScene(window._nearbyScene); };
+
+/* ---------- GELUNG ---------- */
+function gameLoop(ts){ if(!lastTime)lastTime=ts; let dt=(ts-lastTime)/1000; if(dt>0.1)dt=0.1; lastTime=ts;
+  if(gameActive&&!modalOpen)update(dt); updateResponders(dt);
+  if(document.getElementById("screen-game").classList.contains("active"))render(); requestAnimationFrame(gameLoop); }
+
+function update(dt){
+  let mx=0,my=0; if(keys.w)my-=1;if(keys.s)my+=1;if(keys.a){mx-=1;player.face=-1;}if(keys.d){mx+=1;player.face=1;}
+  if(mx&&my){mx*=0.7071;my*=0.7071;}
+  const inWater=inPond(player.x,player.y); const sp=(inWater?player.speed*0.62:player.speed)*dt;
+  if(mx&&!collides(player.x+mx*sp,player.y))player.x+=mx*sp;
+  if(my&&!collides(player.x,player.y+my*sp))player.y+=my*sp;
+  let tx=player.x-VIEW_W/2,ty=player.y-VIEW_H/2; camera.x+=(tx-camera.x)*0.12; camera.y+=(ty-camera.y)*0.12;
+  camera.x=Math.max(0,Math.min(camera.x,WORLD_W-VIEW_W)); camera.y=Math.max(0,Math.min(camera.y,WORLD_H-VIEW_H));
+  document.getElementById("coordDisplay")&&(document.getElementById("coordDisplay").innerText=Math.round(player.x)+","+Math.round(player.y));
+
+  if(!doorActive&&targetIndex<stageSpecies.length){ const t=stageSpecies[targetIndex]; const d=dist(player.x,player.y,t.x,t.y); const c=compass(t.x,t.y);
+    document.getElementById("targetDir").innerText=c.arrow+" "+c.name+" • "+Math.round(d)+"m"; if(d>200)targetArmed=true;
+    if(d<48&&targetArmed&&!modalOpen){targetArmed=false;openSpecies(t);} }
+  else if(doorActive){ if(dist(player.x,player.y,door.x,door.y)<55&&!modalOpen)completeStage(); }
+
+  let alertOn=false; window._nearbyScene=null;
+  if(!doorActive&&targetIndex<stageSpecies.length){ const t=stageSpecies[targetIndex]; const d=dist(player.x,player.y,t.x,t.y);
+    if(d<200&&d>=48){alertOn=true; document.getElementById("clueAlertText").innerHTML="🔍 <b>"+t.name+"</b> berdekatan"+(t.habitat==="air"?" — cuba di air!":"!"); document.getElementById("btnAction").classList.add("hidden");} }
+  for(const sc of stageScenes){ if(sc.resolved||sc.resolving)continue; if(dist(player.x,player.y,sc.x,sc.y)<95){ window._nearbyScene=sc; alertOn=true; document.getElementById("clueAlertText").innerHTML="⚠️ <b>"+sc.title+"</b>"; document.getElementById("btnAction").classList.remove("hidden"); break; } }
+  const cb=document.getElementById("clueAlert"); if(alertOn)cb.classList.remove("opacity-0","translate-y-6","pointer-events-none"); else cb.classList.add("opacity-0","translate-y-6","pointer-events-none");
+}
+
+function updateResponders(dt){
+  for(let i=responders.length-1;i>=0;i--){ const r=responders[i]; r.t+=dt;
+    if(r.phase==="drive"){ const dx=r.tx-r.x,dy=r.ty-r.y,dd=Math.hypot(dx,dy); const sp=420*dt;
+      if(dd<sp){r.x=r.tx;r.y=r.ty;r.phase="act";r.t=0;} else {r.x+=dx/dd*sp;r.y+=dy/dd*sp;} }
+    else if(r.phase==="act"){ if(r.scene&&r.scene.type==="api"){ r.scene.fireLife=Math.max(0,1-r.t/1.7); }
+      if(r.t>1.7){ if(r.scene&&!r.scene.resolved)resolveScene(r.scene); r.phase="leave"; r.t=0; r.ty=WORLD_H+120; } }
+    else if(r.phase==="leave"){ r.y+=300*dt; if(r.y>WORLD_H+100)responders.splice(i,1); }
+  }
+}
+
+/* ---------- RENDER ---------- */
+function render(){ ctx.clearRect(0,0,VIEW_W,VIEW_H); ctx.save(); ctx.translate(-camera.x,-camera.y);
+  // tanah cerah
+  const gg=ctx.createLinearGradient(0,0,0,WORLD_H);
+  if(stage.region.indexOf("DUNIA")>=0){gg.addColorStop(0,"#cdd98a");gg.addColorStop(1,"#b6cf7a");}
+  else if(stage.region.indexOf("ASIA")>=0){gg.addColorStop(0,"#aee6c8");gg.addColorStop(1,"#8fd9b6");}
+  else{gg.addColorStop(0,"#a7e3b4");gg.addColorStop(1,"#7fce99");}
+  ctx.fillStyle=gg; ctx.fillRect(0,0,WORLD_W,WORLD_H);
+  const vx0=camera.x-90,vy0=camera.y-170,vx1=camera.x+VIEW_W+90,vy1=camera.y+VIEW_H+90;
+
+  // kawasan lapang (habitat darat) – patch rumput lebih cerah
+  for(const c of clearings){ if(c.x<vx0-200||c.x>vx1+200||c.y<vy0-200||c.y>vy1+200)continue; blobPath(c.pts); ctx.fillStyle="rgba(214,243,180,0.55)"; ctx.fill(); }
+  // bunga
+  for(const f of flowers){ if(f.x<vx0||f.x>vx1||f.y<vy0||f.y>vy1)continue; ctx.fillStyle=f.c; for(let p=0;p<5;p++){const a=p/5*Math.PI*2;ctx.beginPath();ctx.arc(f.x+Math.cos(a)*f.s,f.y+Math.sin(a)*f.s,f.s*0.6,0,Math.PI*2);ctx.fill();} ctx.fillStyle="#fde047";ctx.beginPath();ctx.arc(f.x,f.y,f.s*0.5,0,Math.PI*2);ctx.fill(); }
+  // tasik organik
+  for(const p of ponds){ if(p.x<vx0-260||p.x>vx1+260||p.y<vy0-260||p.y>vy1+260)continue; blobPath(p.pts); const wg=ctx.createRadialGradient(p.x,p.y,10,p.x,p.y,p.r); wg.addColorStop(0,"#5cc6e8");wg.addColorStop(1,"#2f7fd1"); ctx.fillStyle=wg; ctx.fill(); ctx.lineWidth=4; ctx.strokeStyle="rgba(255,255,255,.45)"; ctx.stroke();
+    // kilauan air
+    ctx.fillStyle="rgba(255,255,255,.18)"; for(let k=0;k<3;k++){ctx.beginPath();ctx.ellipse(p.x-p.r*0.3+k*22,p.y-p.r*0.3+Math.sin(Date.now()/600+k)*4,10,3,0,0,Math.PI*2);ctx.fill();} }
+
+  // pintu portal
+  drawDoor();
+
+  // babak (krisis) – api besar, dll
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  for(const sc of stageScenes){ if(sc.resolved)continue; if(sc.x<vx0-160||sc.x>vx1+160||sc.y<vy0-160||sc.y>vy1+160)continue; drawScene(sc); }
+
+  // spesies (gambar sebenar bulat)
+  for(let i=0;i<stageSpecies.length;i++){ const sp=stageSpecies[i]; if(sp.x<vx0||sp.x>vx1||sp.y<vy0||sp.y>vy1)continue;
+    if(sp.found){ drawAnimalToken(sp,sp.x,sp.y,22,true); }
+    else if(i===targetIndex){ const d=dist(player.x,player.y,sp.x,sp.y); if(d<175){ const bob=Math.sin(Date.now()*0.005)*4; drawAnimalToken(sp,sp.x,sp.y+bob,26,false); } } }
+
+  // pokok (isih Y)
+  const vt=trees.filter(t=>!(t.x<vx0||t.x>vx1||t.y<vy0||t.y>vy1)); vt.sort((a,b)=>a.y-b.y);
+  for(const t of vt){ const s=treeSprites[t.si]; if(!s)continue; if(t.burning && curFireLife(t)>0){ ctx.globalAlpha=0.55+0.45*(1-curFireLife(t)); ctx.drawImage(s.canvas,t.x-s.w/2,t.y-s.footY); ctx.globalAlpha=1; drawFlame(t.x,t.y-30,curFireLife(t),t.x*0.7); }
+    else ctx.drawImage(s.canvas,t.x-s.w/2,t.y-s.footY); }
+
+  // responders (kenderaan menyelamat)
+  for(const r of responders) drawResponder(r);
+
+  // pemain
+  let inW=inPond(player.x,player.y);
+  ctx.fillStyle="rgba(0,0,0,0.22)"; ctx.beginPath(); ctx.ellipse(player.x,player.y+16,player.size,7,0,0,Math.PI*2); ctx.fill();
+  if(inW){ ctx.strokeStyle="rgba(255,255,255,.6)"; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(player.x,player.y+14,player.size+6+Math.sin(Date.now()/200)*2,6,0,0,Math.PI*2); ctx.stroke(); }
+  ctx.save(); ctx.translate(player.x,player.y-4); ctx.scale(player.face,1); ctx.font="40px sans-serif"; ctx.globalAlpha=inW?0.85:1; ctx.fillText(save.equipped,0,0); ctx.restore(); ctx.globalAlpha=1;
+
+  ctx.restore(); drawMiniMap();
+}
+function blobPath(pts){ ctx.beginPath(); for(let i=0;i<pts.length;i++){ const a=pts[i],b=pts[(i+1)%pts.length]; const mx=(a.x+b.x)/2,my=(a.y+b.y)/2; if(i===0)ctx.moveTo(mx,my); ctx.quadraticCurveTo(b.x,b.y,(b.x+pts[(i+2)%pts.length].x)/2,(b.y+pts[(i+2)%pts.length].y)/2); } ctx.closePath(); }
+function curFireLife(t){ let life=0; for(const sc of stageScenes){ if(sc.type==="api"&&!sc.resolved&&dist(t.x,t.y,sc.x,sc.y)<150) life=Math.max(life,sc.fireLife); } return life; }
+function drawFlame(x,y,life,seed){ if(life<=0)return; const fl=1+Math.sin(Date.now()/90+seed)*0.18; ctx.save();
+  ctx.globalAlpha=0.92*life; ctx.fillStyle="#ef4444"; flameShape(x,y,22*fl*life); ctx.fillStyle="#f97316"; flameShape(x,y-4,16*fl*life); ctx.fillStyle="#fde047"; flameShape(x,y-7,9*fl*life); ctx.restore(); }
+function flameShape(x,y,r){ ctx.beginPath(); ctx.moveTo(x,y-r*1.6); ctx.quadraticCurveTo(x+r,y-r*0.2,x,y+r*0.5); ctx.quadraticCurveTo(x-r,y-r*0.2,x,y-r*1.6); ctx.closePath(); ctx.fill(); }
+function drawScene(sc){
+  if(sc.type==="api"){ // tanah hangus (kecerunan) + cahaya api
+    ctx.save();
+    const sg=ctx.createRadialGradient(sc.x,sc.y,20,sc.x,sc.y,165);
+    sg.addColorStop(0,"rgba(40,26,15,"+(0.72*sc.fireLife)+")"); sg.addColorStop(0.6,"rgba(60,40,22,"+(0.45*sc.fireLife)+")"); sg.addColorStop(1,"rgba(60,40,22,0)");
+    ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(sc.x,sc.y,165,0,Math.PI*2); ctx.fill();
+    const glow=ctx.createRadialGradient(sc.x,sc.y,10,sc.x,sc.y,150); glow.addColorStop(0,"rgba(249,115,22,"+(0.28*sc.fireLife)+")"); glow.addColorStop(1,"rgba(249,115,22,0)");
+    ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(sc.x,sc.y,150,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+    // asap berkepul naik
+    for(let i=0;i<8;i++){ const t=(Date.now()/1000+i*0.55)%3.2; ctx.globalAlpha=(1-t/3.2)*0.28*sc.fireLife; ctx.fillStyle="#94a3b8"; ctx.beginPath(); ctx.arc(sc.x+(i-4)*26+Math.sin(t*2)*8,sc.y-50-t*70,16+t*16,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1; }
+    for(const f of sc.fireSpots){ drawFlame(f.x,f.y,sc.fireLife,f.ph); }
+    return;
+  }
+  // ikon krisis lain (penanda)
+  const pulse=16+Math.sin(Date.now()/180)*5;
+  const col={pembalakan:"#a16207",jerat:"#475569",pemburu:"#475569",curi:"#7c3aed",sakit:"#0ea5e9"}[sc.type]||"#ef4444";
+  ctx.fillStyle=col+"33"; ctx.beginPath(); ctx.arc(sc.x,sc.y,pulse+22,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle="rgba(0,0,0,0.2)"; ctx.beginPath(); ctx.ellipse(sc.x,sc.y+16,18,6,0,0,Math.PI*2); ctx.fill();
+  if(sc.type==="pembalakan"){ ctx.fillStyle="#8a5a2b"; ctx.beginPath();ctx.arc(sc.x,sc.y+4,14,0,Math.PI*2);ctx.fill(); ctx.fillStyle="#caa472";ctx.beginPath();ctx.arc(sc.x,sc.y+4,8,0,Math.PI*2);ctx.fill(); }
+  ctx.font="34px sans-serif"; ctx.fillText(sc.emoji,sc.x,sc.y-6);
+}
+function drawAnimalToken(sp,x,y,r,found){
+  const im=getImg(sp.image);
+  ctx.fillStyle="rgba(0,0,0,0.22)"; ctx.beginPath(); ctx.ellipse(x,y+r*0.8,r*0.85,r*0.32,0,0,Math.PI*2); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.closePath(); ctx.clip();
+  if(im&&im._ready){ const iw=im.naturalWidth,ih=im.naturalHeight,s=Math.max(2*r/iw,2*r/ih),dw=iw*s,dh=ih*s; ctx.drawImage(im,x-dw/2,y-dh/2,dw,dh); }
+  else { ctx.fillStyle="#bbf7d0"; ctx.fillRect(x-r,y-r,2*r,2*r); ctx.fillStyle="#065f46"; ctx.font=(r*1.1)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText(sp.emoji,x,y); }
+  ctx.restore();
+  ctx.lineWidth=3.5; ctx.strokeStyle=found?"#10b981":"#ffffff"; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.stroke();
+  if(found){ ctx.fillStyle="#10b981"; ctx.beginPath(); ctx.arc(x+r*0.72,y-r*0.72,r*0.42,0,Math.PI*2); ctx.fill(); ctx.fillStyle="#fff"; ctx.font="bold "+(r*0.5)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("✓",x+r*0.72,y-r*0.68); }
+}
+function drawDoor(){ const x=door.x,y=door.y; ctx.save();
+  ctx.fillStyle=doorActive?"#10b981":"#94a3b8"; rrect(x-34,y-46,16,92,4);ctx.fill(); rrect(x+18,y-46,16,92,4);ctx.fill(); rrect(x-36,y-58,72,18,6);ctx.fill();
+  const pg=ctx.createRadialGradient(x,y,4,x,y,30); if(doorActive){pg.addColorStop(0,"#d1fae5");pg.addColorStop(1,"#059669");}else{pg.addColorStop(0,"#e2e8f0");pg.addColorStop(1,"#94a3b8");}
+  ctx.fillStyle=pg; rrect(x-18,y-44,36,88,8);ctx.fill();
+  ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="26px sans-serif"; ctx.fillText(doorActive?"✨":"🔒",x,y);
+  if(doorActive){ctx.fillStyle="#fff";ctx.strokeStyle="#059669";ctx.lineWidth=3;ctx.font="bold 12px sans-serif";ctx.strokeText("PORTAL",x,y-66);ctx.fillText("PORTAL",x,y-66);} ctx.restore(); }
+function drawResponder(r){
+  const x=r.x,y=r.y, body={bomba:"#dc2626",polis:"#1d4ed8",vet:"#f8fafc"}[r.type]||"#dc2626";
+  // jet air bomba semasa act
+  if(r.type==="bomba"&&r.phase==="act"&&r.scene){ ctx.strokeStyle="rgba(125,211,252,.8)"; ctx.lineWidth=4; for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(x,y-14);ctx.quadraticCurveTo((x+r.scene.x)/2,y-70-k*8,r.scene.x+(k-1)*20,r.scene.y);ctx.stroke();} }
+  ctx.fillStyle="rgba(0,0,0,0.2)"; ctx.beginPath(); ctx.ellipse(x,y+18,22,7,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle="#111827"; rrect(x-16,y-6,8,12,2);ctx.fill(); rrect(x+8,y-6,8,12,2);ctx.fill(); rrect(x-16,y-24,8,12,2);ctx.fill(); rrect(x+8,y-24,8,12,2);ctx.fill();
+  ctx.fillStyle=body; rrect(x-15,y-30,30,52,7); ctx.fill();
+  ctx.fillStyle="#bae6fd"; rrect(x-11,y-26,22,12,3); ctx.fill();
+  if(r.type==="vet"){ ctx.fillStyle="#ef4444"; ctx.fillRect(x-2,y-4,4,14); ctx.fillRect(x-7,y+1,14,4); }
+  // lampu siren berkelip
+  const on=Math.floor(Date.now()/220)%2===0; ctx.fillStyle=on?(r.type==="bomba"?"#fca5a5":"#93c5fd"):"#fff";
+  rrect(x-9,y-34,18,5,2); ctx.fill();
+  ctx.fillStyle=r.type==="bomba"?"#ef4444":r.type==="vet"?"#0ea5e9":"#3b82f6"; ctx.font="14px sans-serif"; ctx.textAlign="center"; ctx.fillText(r.type==="bomba"?"🚒":r.type==="vet"?"🚑":"🚓",x,y-44);
+}
+function rrect(x,y,w,h,r){ ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath(); }
+
+function drawMiniMap(){ const mm=document.getElementById("miniMap"),mc=mm.getContext("2d"),W=mm.width,H=mm.height; mc.clearRect(0,0,W,H);
+  mc.fillStyle="#bde8c4"; mc.fillRect(0,0,W,H); const sx=W/WORLD_W,sy=H/WORLD_H;
+  mc.fillStyle="#3f9fd6"; for(const p of ponds){mc.beginPath();mc.ellipse(p.x*sx,p.y*sy,p.r*sx,p.r*sy,0,0,Math.PI*2);mc.fill();}
+  mc.fillStyle="rgba(255,255,255,.5)"; for(const c of clearings){mc.beginPath();mc.arc(c.x*sx,c.y*sy,c.r*sx*0.7,0,Math.PI*2);mc.fill();}
+  for(const sc of stageScenes){ if(sc.resolved)continue; mc.fillStyle=sc.type==="api"?"#ef4444":"#f59e0b"; mc.beginPath();mc.arc(sc.x*sx,sc.y*sy,3,0,Math.PI*2);mc.fill(); }
+  if(!doorActive&&targetIndex<stageSpecies.length){ const t=stageSpecies[targetIndex]; const r=3+Math.sin(Date.now()/200)*1.5; mc.fillStyle="#16a34a"; mc.beginPath();mc.arc(t.x*sx,t.y*sy,r+1,0,Math.PI*2);mc.fill(); }
+  mc.fillStyle=doorActive?"#10b981":"#64748b"; mc.fillRect(door.x*sx-3,door.y*sy-3,6,6);
+  for(const r of responders){ mc.fillStyle=r.type==="bomba"?"#dc2626":r.type==="vet"?"#0ea5e9":"#1d4ed8"; mc.fillRect(r.x*sx-2,r.y*sy-2,4,4); }
+  mc.fillStyle="#fff"; mc.strokeStyle="#16a34a"; mc.lineWidth=2; mc.beginPath();mc.arc(player.x*sx,player.y*sy,3.5,0,Math.PI*2);mc.fill();mc.stroke();
+}
+
+/* ---------- MULA ---------- */
+syncHUD();
+</script>
+</body>
+</html>
